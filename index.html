@@ -44,19 +44,15 @@
 </head>
 <body class="bg-[#F7F9FC] text-[#172033] dark:bg-[#0B1020] dark:text-[#F8FAFC] transition-colors duration-200 selection:bg-[#4F7CFF] selection:text-white">
 
-  <!-- Toast Notification Stack -->
   <div id="toast-container" class="fixed top-4 right-4 z-[95] flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
 
-  <!-- Modal Overlay -->
   <div id="app-modal" class="hidden fixed inset-0 z-[85] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
     <div id="app-modal-content" class="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-2xl"></div>
   </div>
 
-  <!-- Mobile Drawer Backdrop -->
   <div id="mobile-backdrop" onclick="toggleMobileDrawer(false)" class="hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"></div>
 
   <div class="min-h-screen flex">
-    <!-- Left Sidebar -->
     <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-68 -translate-x-full lg:translate-x-0 lg:static lg:w-64 shrink-0 border-r border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#111827] flex flex-col transition-transform duration-200">
       <div class="h-16 px-4 flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800/80">
         <button onclick="navigate('overview')" class="flex items-center gap-2.5 text-left">
@@ -71,7 +67,6 @@
         <button onclick="toggleMobileDrawer(false)" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-[#182338]" aria-label="Close menu">✕</button>
       </div>
 
-      <!-- Workspace Selector -->
       <div class="p-3 border-b border-slate-200/80 dark:border-slate-800/80">
         <label class="text-[10px] uppercase tracking-wider font-semibold text-slate-400 dark:text-[#94A3B8] px-1" data-i18n="workspaceLabel">Workspace</label>
         <select id="workspace-select" onchange="switchWorkspace(this.value)" class="mt-1 w-full text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-[#182338] px-3 py-2 outline-none focus:border-[#4F7CFF]">
@@ -81,10 +76,8 @@
         </select>
       </div>
 
-      <!-- 18 Navigation Routes -->
       <nav id="sidebar-nav" class="flex-1 overflow-y-auto p-3 space-y-4 text-xs font-medium"></nav>
 
-      <!-- Usage Credit Meter -->
       <div class="p-3 border-t border-slate-200/80 dark:border-slate-800/80">
         <div class="rounded-xl p-3 bg-slate-50 dark:bg-[#182338] border border-slate-200/70 dark:border-slate-700/60">
           <div class="flex items-center justify-between text-[11px] font-semibold">
@@ -101,9 +94,7 @@
       </div>
     </aside>
 
-    <!-- Main Content Area -->
     <div class="flex-1 flex flex-col min-w-0">
-      <!-- Top Header Bar -->
       <header class="sticky top-0 z-30 h-16 border-b border-slate-200/80 dark:border-slate-800/80 glass-light dark:glass-dark px-4 lg:px-6 flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 flex-1 min-w-0">
           <button onclick="toggleMobileDrawer(true)" class="lg:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#182338]" aria-label="Open menu">
@@ -140,12 +131,10 @@
         </div>
       </header>
 
-      <!-- Main Workspace Mount -->
       <main id="main-view" class="flex-1 p-4 lg:p-6 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto"></main>
     </div>
   </div>
 
-  <!-- Mobile Bottom Navigation -->
   <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-200 dark:border-slate-800 glass-light dark:glass-dark px-2 py-1.5 flex justify-around text-[10px] font-medium">
     <button onclick="navigate('overview')" class="flex flex-col items-center gap-0.5 py-1 px-2 rounded-lg text-slate-600 dark:text-slate-300">
       <span>📊</span><span data-i18n="navOverviewShort">Home</span>
@@ -166,7 +155,28 @@
 
   <script>
     // =========================================================================
-    // 1. INTERNATIONALIZATION (i18n) — ENGLISH (DEFAULT) & BAHASA INDONESIA
+    // SECURITY & SANITIZATION HELPERS
+    // =========================================================================
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(val) {
+      return escapeHtml(val).replace(/`/g, '&#96;');
+    }
+
+    function csvCell(val) {
+      const s = String(val ?? '').replace(/"/g, '""');
+      return `"${s}"`;
+    }
+
+    // =========================================================================
+    // 1. INTERNATIONALIZATION (i18n)
     // =========================================================================
     const I18N = {
       en: {
@@ -269,7 +279,7 @@
     }
 
     // =========================================================================
-    // 2. SELF-CONTAINED SVG PRODUCT VISUAL GENERATOR (NO BROKEN EXTERNAL URLS)
+    // 2. SELF-CONTAINED SVG PRODUCT VISUAL GENERATOR
     // =========================================================================
     function generateProductSvg(title, subtitle, c1 = '#4F7CFF', c2 = '#39C6E6') {
       const safeTitle = String(title || 'Product').slice(0, 26).replace(/[<>&"]/g, '');
@@ -299,12 +309,24 @@
       return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
     }
 
+    function getDynamicWeekDates() {
+      const result = [];
+      const now = new Date();
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(now);
+        d.setDate(now.getDate() + i);
+        result.push(d.toISOString().slice(0, 10));
+      }
+      return result;
+    }
+
     // =========================================================================
-    // 3. STATE MANAGEMENT & PERSISTENCE (localStorage)
+    // 3. STATE MANAGEMENT & PERSISTENCE
     // =========================================================================
     const STORAGE_KEY = 'productflow_ai_v2_state';
 
     function createInitialState() {
+      const weekDates = getDynamicWeekDates();
       const prod1 = {
         id: 'prod-1',
         url: 'https://aerobrew.example.com/products/precision-burr-grinder-pro',
@@ -507,6 +529,7 @@
       const campaign1 = {
         id: 'cmp-1',
         productId: 'prod-1',
+        scriptId: 'scr-1',
         name: 'AeroBrew Q4 Short-Form Launch',
         status: 'ready_for_review',
         qualityScore: 91,
@@ -516,7 +539,7 @@
         voiceGender: 'Female (Studio Warm)',
         voiceSpeed: 1.0,
         platforms: ['youtube', 'instagram', 'tiktok', 'facebook', 'x'],
-        scheduledUtc: '2026-12-10T14:00:00Z',
+        scheduledUtc: `${weekDates[1]}T14:00:00Z`,
         createdAt: '2026-12-08T10:25:00Z'
       };
 
@@ -574,19 +597,19 @@
         calendarFilterPlatform: 'all',
         calendarFilterStatus: 'all',
         scheduledPosts: [
-          { id: 'sch-1', campaignId: 'cmp-1', title: 'AeroBrew 30s Hook #1', platform: 'tiktok', date: '2026-12-10', utcTime: '14:00', status: 'scheduled' },
-          { id: 'sch-2', campaignId: 'cmp-1', title: 'AeroBrew Short Cut', platform: 'youtube', date: '2026-12-11', utcTime: '09:30', status: 'scheduled' },
-          { id: 'sch-3', campaignId: 'cmp-1', title: '6-Slide Coffee Breakdown', platform: 'instagram', date: '2026-12-12', utcTime: '12:00', status: 'scheduled' }
+          { id: 'sch-1', campaignId: 'cmp-1', title: 'AeroBrew 30s Hook #1', platform: 'tiktok', date: weekDates[1], utcTime: '14:00', status: 'scheduled' },
+          { id: 'sch-2', campaignId: 'cmp-1', title: 'AeroBrew Short Cut', platform: 'youtube', date: weekDates[2], utcTime: '09:30', status: 'scheduled' },
+          { id: 'sch-3', campaignId: 'cmp-1', title: '6-Slide Coffee Breakdown', platform: 'instagram', date: weekDates[3], utcTime: '12:00', status: 'scheduled' }
         ],
         socialAccounts: {
-          youtube: { name: 'YouTube Data API v3', connected: false, handle: '', scopes: 'youtube.upload, youtube.readonly', expiresAt: 'Not Connected', mode: 'Manual Export', statusNote: 'Requires YOUTUBE_CLIENT_ID & OAuth consent screen' },
+          youtube: { name: 'YouTube Data API v3', connected: false, handle: '', scopes: 'youtube.upload, youtube.readonly', expiresAt: 'Not Connected', mode: 'Manual Export', statusNote: 'Requires backend OAuth & YOUTUBE_CLIENT_ID' },
           instagram: { name: 'Instagram Graph API', connected: false, handle: '', scopes: 'instagram_content_publish, pages_read_engagement', expiresAt: 'Not Connected', mode: 'Draft / User Handoff', statusNote: 'Requires Meta Business App & IG Professional Account' },
-          tiktok: { name: 'TikTok Content Posting API', connected: false, handle: '', scopes: 'video.upload, video.publish', expiresAt: 'Not Connected', mode: 'Draft / User Handoff', statusNote: 'Requires TikTok Developer App audit approval' },
+          tiktok: { name: 'TikTok Content Posting API', connected: false, handle: '', scopes: 'video.upload, video.publish', expiresAt: 'Not Connected', mode: 'Draft / User Handoff', statusNote: 'Requires TikTok Developer App approval' },
           facebook: { name: 'Facebook Pages Graph API', connected: false, handle: '', scopes: 'pages_manage_posts, pages_read_engagement', expiresAt: 'Not Connected', mode: 'Manual Export', statusNote: 'Requires META_APP_ID & pages_manage_posts scope' },
           x: { name: 'X (Twitter) API v2', connected: false, handle: '', scopes: 'tweet.read, tweet.write, users.read', expiresAt: 'Not Connected', mode: 'Manual Export', statusNote: 'Requires X_CLIENT_ID OAuth 2.0 PKCE credentials' }
         },
         publishLogs: [
-          { id: 'pub-1', timestamp: '2026-12-08 11:02', campaign: 'AeroBrew Q4 Short-Form Launch', platform: 'tiktok', mode: 'Draft / User Handoff', status: 'Handoff Ready', detail: 'Exported 9:16 video + caption bundle (OAuth credentials not configured).' }
+          { id: 'pub-1', timestamp: '2026-12-08 11:02', campaign: 'AeroBrew Q4 Short-Form Launch', platform: 'tiktok', mode: 'Draft / User Handoff', status: 'Handoff Ready', detail: 'Prepared 9:16 video + caption bundle (OAuth credentials not configured).' }
         ],
         teamMembers: [
           { name: 'Alex Mercer', email: 'alex.mercer@productflow.ai', role: 'Owner', status: 'Active' },
@@ -608,7 +631,15 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          return { ...createInitialState(), ...parsed };
+          const base = createInitialState();
+          return {
+            ...base,
+            ...parsed,
+            settings: { ...base.settings, ...(parsed.settings || {}) },
+            profile: { ...base.profile, ...(parsed.profile || {}) },
+            credits: { ...base.credits, ...(parsed.credits || {}) },
+            socialAccounts: { ...base.socialAccounts, ...(parsed.socialAccounts || {}) }
+          };
         }
       } catch (e) {
         console.warn('Failed to load state:', e);
@@ -629,13 +660,23 @@
       localStorage.removeItem(STORAGE_KEY);
       state = createInitialState();
       applyTheme();
+      updateStaticTranslations();
       renderNavigation();
       renderCurrentView();
-      showToast('Workspace reset to default production baseline.', 'info');
+      showToast('Workspace reset to clean baseline.', 'info');
+    }
+
+    function selectProductContext(prodId) {
+      state.selectedProductId = prodId;
+      const matchingScript = state.scripts.find(s => s.productId === prodId);
+      if (matchingScript) state.activeScriptId = matchingScript.id;
+      const matchingCampaign = state.campaigns.find(c => c.productId === prodId);
+      if (matchingCampaign) state.activeCampaignId = matchingCampaign.id;
+      saveState();
     }
 
     // =========================================================================
-    // 4. UI UTILITIES: TOASTS, MODALS, THEME, LANGUAGE, NAVIGATION
+    // 4. UI UTILITIES
     // =========================================================================
     function showToast(message, type = 'success') {
       const container = document.getElementById('toast-container');
@@ -702,7 +743,7 @@
 
     function updateChromeBadges() {
       const rem = Math.max(0, state.credits.total - state.credits.used);
-      const pct = Math.min(100, Math.round((rem / state.credits.total) * 100));
+      const pct = Math.min(100, Math.round((rem / Math.max(1, state.credits.total)) * 100));
       const txt = document.getElementById('sidebar-credits-text');
       const bar = document.getElementById('sidebar-credits-bar');
       if (txt) txt.textContent = `${rem.toLocaleString()} / ${state.credits.total.toLocaleString()}`;
@@ -712,7 +753,7 @@
       const aiDot = document.getElementById('ai-mode-dot');
       if (aiLabel) {
         const hasKey = Boolean(state.settings.geminiApiKey?.trim());
-        aiLabel.textContent = hasKey ? 'Gemini Live API' : 'Structured Local AI';
+        aiLabel.textContent = hasKey ? 'Gemini Client Key Active' : 'Structured Local AI';
         if (aiDot) aiDot.className = hasKey ? 'w-2 h-2 rounded-full bg-cyan-400 animate-pulse' : 'w-2 h-2 rounded-full bg-emerald-400';
       }
     }
@@ -736,7 +777,7 @@
     }
 
     function handleGlobalSearch(q) {
-      state.searchQuery = q.toLowerCase();
+      state.searchQuery = String(q || '').toLowerCase();
       if (['products', 'campaigns', 'content-studio'].includes(state.activePage)) {
         renderCurrentView();
       }
@@ -791,19 +832,19 @@
       nav.innerHTML = NAV_STRUCTURE.map(sec => `
         <div>
           <div class="px-2.5 mb-1.5 text-[10px] uppercase tracking-wider font-semibold text-slate-400 dark:text-[#94A3B8]">
-            ${groups[sec.groupKey]}
+            ${escapeHtml(groups[sec.groupKey])}
           </div>
           <div class="space-y-0.5">
             ${sec.items.map(it => {
               const active = state.activePage === it.id;
               return `
-                <button onclick="navigate('${it.id}')" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition text-left ${
+                <button onclick="navigate('${escapeAttr(it.id)}')" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition text-left ${
                   active
                     ? 'bg-[#315ECA]/10 dark:bg-[#4F7CFF]/15 text-[#315ECA] dark:text-[#39C6E6] font-semibold'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#182338]'
                 }">
                   <span class="text-sm">${it.icon}</span>
-                  <span class="truncate">${pages[it.id]}</span>
+                  <span class="truncate">${escapeHtml(pages[it.id])}</span>
                 </button>
               `;
             }).join('')}
@@ -826,6 +867,15 @@
     }
 
     function copyToClipboard(text, label = 'Copied to clipboard!') {
+      const val = String(text ?? '');
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(val).then(() => showToast(label, 'success')).catch(() => fallbackCopy(val, label));
+        return;
+      }
+      fallbackCopy(val, label);
+    }
+
+    function fallbackCopy(text, label) {
       const ta = document.createElement('textarea');
       ta.value = text;
       ta.style.position = 'fixed';
@@ -846,12 +896,15 @@
     // =========================================================================
     function detectDomainAdapter(urlStr) {
       try {
-        const parsed = new URL(urlStr.startsWith('http') ? urlStr : 'https://' + urlStr);
+        const cleaned = String(urlStr || '').trim();
+        if (!cleaned) return { valid: false };
+        const parsed = new URL(cleaned.startsWith('http://') || cleaned.startsWith('https://') ? cleaned : 'https://' + cleaned);
+        if (!['http:', 'https:'].includes(parsed.protocol)) return { valid: false };
         const host = parsed.hostname.toLowerCase();
-        if (host.includes('amazon.')) return { valid: true, parsed, domain: host, adapter: 'Amazon Product Advertising / JSON-LD Adapter', restricted: false };
-        if (host.includes('myshopify.') || host.includes('shopify')) return { valid: true, parsed, domain: host, adapter: 'Shopify Storefront JSON Adapter', restricted: false };
-        if (host.includes('shopee.')) return { valid: true, parsed, domain: host, adapter: 'Shopee Marketplace Adapter (Anti-Bot Protected)', restricted: true };
-        if (host.includes('lazada.')) return { valid: true, parsed, domain: host, adapter: 'Lazada Marketplace Adapter (Anti-Bot Protected)', restricted: true };
+        if (host.includes('amazon.')) return { valid: true, parsed, domain: host, adapter: 'Amazon Product Adapter', restricted: false };
+        if (host.includes('myshopify.') || host.includes('shopify')) return { valid: true, parsed, domain: host, adapter: 'Shopify Storefront Adapter', restricted: false };
+        if (host.includes('shopee.')) return { valid: true, parsed, domain: host, adapter: 'Shopee Marketplace Adapter (Restricted)', restricted: true };
+        if (host.includes('lazada.')) return { valid: true, parsed, domain: host, adapter: 'Lazada Marketplace Adapter (Restricted)', restricted: true };
         if (host.includes('tiktok.com')) return { valid: true, parsed, domain: host, adapter: 'TikTok Shop Adapter (Auth Required)', restricted: true };
         if (host.includes('woo')) return { valid: true, parsed, domain: host, adapter: 'WooCommerce Schema Adapter', restricted: false };
         return { valid: true, parsed, domain: host, adapter: 'Generic Web JSON-LD & OpenGraph Extractor', restricted: false };
@@ -883,19 +936,22 @@
             try {
               const parsed = JSON.parse(sc.textContent);
               const items = Array.isArray(parsed) ? parsed : [parsed];
-              const found = items.find(i => i['@type'] === 'Product');
+              const found = items.find(i => i && (i['@type'] === 'Product' || (Array.isArray(i['@type']) && i['@type'].includes('Product'))));
               if (found) jsonLdProduct = found;
             } catch {}
           });
           if (jsonLdProduct || ogTitle) {
+            const rawPrice = jsonLdProduct?.offers?.price ?? jsonLdProduct?.offers?.[0]?.price;
             return {
-              title: jsonLdProduct?.name || ogTitle,
-              description: jsonLdProduct?.description || ogDesc || '',
-              price: jsonLdProduct?.offers?.price ? `$${jsonLdProduct.offers.price}` : '',
-              image: ogImage || ''
+              title: String(jsonLdProduct?.name || ogTitle || '').trim(),
+              description: String(jsonLdProduct?.description || ogDesc || '').trim(),
+              price: rawPrice ? `$${rawPrice}` : '',
+              image: String(ogImage || '').trim()
             };
           }
-        } catch {}
+        } catch (err) {
+          console.warn('Metadata fetch attempt failed:', ep, err?.message || err);
+        }
       }
       return null;
     }
@@ -914,9 +970,129 @@
         if (!res.ok) return null;
         const data = await res.json();
         return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
-      } catch {
+      } catch (err) {
+        console.warn('Gemini optional call failed:', err?.message || err);
         return null;
       }
+    }
+
+    function buildStarterCampaignPack({ prodId, title, brand, category, price, discountPrice, domain, adapter, extractionMethod, description, specs, images, geminiUsp }) {
+      const displayPrice = discountPrice || price;
+      const newProduct = {
+        id: prodId,
+        url: 'https://' + domain,
+        domain,
+        sourceAdapter: adapter,
+        extractionMethod,
+        title,
+        brand,
+        category,
+        price,
+        discountPrice,
+        description,
+        specs,
+        images,
+        favorite: false,
+        archived: false,
+        tags: [brand, 'Workspace Item'],
+        createdAt: new Date().toISOString()
+      };
+
+      const newIntel = {
+        productId: prodId,
+        identity: `${title} by ${brand}`,
+        category,
+        keyFeatures: specs.map(s => ({ text: s, origin: 'source' })),
+        customerBenefits: [
+          { text: 'Streamlines daily workflow and saves setup time', origin: 'inference' },
+          { text: 'Compact, practical build suited for everyday use', origin: 'inference' }
+        ],
+        painPoints: [
+          { text: 'Bulky or inconsistent alternatives slow down routine tasks', origin: 'inference' },
+          { text: 'Difficulty comparing real value before purchasing online', origin: 'inference' }
+        ],
+        targetAudience: 'Value-conscious online shoppers, creators, and modern households.',
+        audiencePersona: `Jordan (30), digital professional seeking reliable everyday gear from ${brand}.`,
+        buyingMotivation: ['Time savings', 'Clean aesthetics', `Clear pricing (${displayPrice})`],
+        usp: geminiUsp ? geminiUsp.trim() : `${title} delivers practical everyday utility at ${displayPrice}.`,
+        competitiveAdvantages: [
+          { text: `Listed price reference at ${displayPrice}`, origin: 'source' }
+        ],
+        priceAnalysis: `Listed at ${displayPrice}. Verify current merchant pricing before publishing.`,
+        marketingAngles: [
+          { title: 'Everyday Routine Upgrade', desc: 'Demonstrate the immediate before-and-after workflow improvement.' },
+          { title: 'Smart Value Breakdown', desc: `Highlight core features at the ${displayPrice} price point.` }
+        ],
+        contentOpportunities: [
+          '15s vertical product showcase with kinetic captions',
+          '6-slide educational carousel highlighting top specs'
+        ],
+        suggestedCta: `Check ${title} details at ${displayPrice}.`
+      };
+
+      const newHooks = [
+        { id: 'hk-' + Date.now() + '-1', category: 'Problem-based', text: `Still dealing with frustrating daily setups? Meet ${title}.`, selected: true },
+        { id: 'hk-' + Date.now() + '-2', category: 'Curiosity-based', text: `The #1 detail people overlook before buying ${title}.`, selected: false },
+        { id: 'hk-' + Date.now() + '-3', category: 'Emotional', text: `Make your daily routine smoother and calmer with ${title}.`, selected: false },
+        { id: 'hk-' + Date.now() + '-4', category: 'Benefit-driven', text: `Upgrade your daily workflow in seconds with ${title}.`, selected: false },
+        { id: 'hk-' + Date.now() + '-5', category: 'Comparison', text: `Old cluttered setup vs. ${title}—see the difference immediately.`, selected: false },
+        { id: 'hk-' + Date.now() + '-6', category: 'Storytelling', text: `Here is what changed when I switched to ${title} this week.`, selected: false },
+        { id: 'hk-' + Date.now() + '-7', category: 'Educational', text: `3 things to check before buying in ${category}.`, selected: false },
+        { id: 'hk-' + Date.now() + '-8', category: 'Promotional', text: `${title} is listed at ${displayPrice}—check details now.`, selected: false },
+        { id: 'hk-' + Date.now() + '-9', category: 'Social proof', text: `Why buyers are bookmarking ${title} right now.`, selected: false },
+        { id: 'hk-' + Date.now() + '-10', category: 'Direct response', text: `Tap below to inspect full specs for ${title} (${displayPrice}).`, selected: false }
+      ];
+
+      const newScript = {
+        id: 'scr-' + Date.now(),
+        productId: prodId,
+        title: `30s Launch Cut — ${title}`,
+        audience: 'Online shoppers & everyday creators',
+        platform: 'TikTok / Reels / Shorts',
+        format: 'Short-form Vertical Video',
+        duration: 30,
+        angle: 'Everyday Routine Upgrade',
+        style: 'Clear & Persuasive',
+        lang: state.lang,
+        hook: newHooks[0].text,
+        body: `${title} from ${brand} is built to simplify your daily workflow with clean engineering and reliable performance. Currently listed at ${displayPrice}.`,
+        cta: `Tap the product link to inspect full details for ${title}.`,
+        captions: {
+          instagram: `Meet ${title} ✨ Built for cleaner, faster daily routines. Listed at ${displayPrice}.`,
+          tiktok: `Quick look at ${title} 👀 Worth ${displayPrice}? #productreview #smartfinds`,
+          youtube: `${title} Overview & Key Features (${displayPrice})`,
+          facebook: `Discover ${title} by ${brand}. Streamlined design and practical features at ${displayPrice}.`,
+          x: `${title} by ${brand} — clean design, practical features, listed at ${displayPrice}.`
+        },
+        hashtags: ['#ProductFlowAI', `#${brand.replace(/\W/g, '') || 'Product'}`, '#SmartFinds', '#ProductShowcase'],
+        seo: {
+          title: `${title} Review, Specs & Price (${displayPrice})`,
+          keywords: [title.toLowerCase(), brand.toLowerCase(), 'product review'],
+          searchIntent: 'Commercial Investigation',
+          description: `Complete overview and campaign breakdown for ${title}.`,
+          tags: [title, brand, 'review']
+        },
+        versions: [{ label: 'v1.0 Auto-Generated', timestamp: new Date().toLocaleTimeString(), hook: newHooks[0].text, body: `${title} from ${brand} is built to simplify your daily workflow.` }]
+      };
+
+      const newCampaign = {
+        id: 'cmp-' + Date.now(),
+        productId: prodId,
+        scriptId: newScript.id,
+        name: `${title} — Multi-Channel Wave`,
+        status: 'ready_for_review',
+        qualityScore: 89,
+        aspectRatio: '9:16',
+        mediaMode: 'Image-to-Video',
+        motionEffect: 'Ken Burns',
+        voiceGender: 'Female (Studio Warm)',
+        voiceSpeed: 1.0,
+        platforms: ['youtube', 'instagram', 'tiktok'],
+        scheduledUtc: `${getDynamicWeekDates()[2]}T15:00:00Z`,
+        createdAt: new Date().toISOString()
+      };
+
+      return { newProduct, newIntel, newHooks, newScript, newCampaign };
     }
 
     async function runUrlExtractionPipeline(rawUrl) {
@@ -950,10 +1126,11 @@
       renderCurrentView();
 
       const steps = [
-        { stage: 'extracting', progress: 25 },
-        { stage: 'analyzing', progress: 50 },
-        { stage: 'generating', progress: 70 },
-        { stage: 'storyboarding', progress: 85 },
+        { stage: 'extracting', progress: 22 },
+        { stage: 'analyzing', progress: 42 },
+        { stage: 'generating', progress: 60 },
+        { stage: 'storyboarding', progress: 75 },
+        { stage: 'producing_media', progress: 88 },
         { stage: 'quality_check', progress: 95 },
         { stage: 'ready_for_review', progress: 100 }
       ];
@@ -972,7 +1149,7 @@
         if (st.stage === 'extracting' && !info.restricted) {
           liveFetched = await tryLiveMetadataFetch(info.parsed.href);
         }
-        await new Promise(r => setTimeout(r, 220));
+        await new Promise(r => setTimeout(r, 200));
         job.stage = st.stage;
         job.progress = st.progress;
         job.updatedAt = new Date().toLocaleTimeString();
@@ -981,10 +1158,10 @@
 
       if (info.restricted) {
         job.stage = 'failed';
-        job.error = `${info.adapter}: Automated scraping blocked by marketplace protections. Manual Fallback opened so you can enter verified product facts.`;
+        job.error = `${info.adapter}: Direct browser fetch is restricted for this marketplace. Manual Fallback opened so you can enter verified product facts.`;
         saveState();
         renderCurrentView();
-        showToast('Marketplace restricts scraping — Manual Fallback opened.', 'warning');
+        showToast('Marketplace restricts direct fetch — Manual Fallback opened.', 'warning');
         openManualFallbackForm({
           url: info.parsed.href,
           domain: info.domain,
@@ -996,140 +1173,47 @@
 
       const finalTitle = (liveFetched?.title || slugTitle).slice(0, 60);
       const brandGuess = info.domain.split('.')[0].replace(/\b\w/g, c => c.toUpperCase());
+      const priceVal = liveFetched?.price || '$89.00';
+      const discountVal = liveFetched?.price ? '' : '$69.00';
       const geminiUsp = await callGeminiOptional(
-        `Write a 1-sentence factual unique selling proposition for "${finalTitle}" from "${info.domain}". Avoid unverified medical or financial claims.`
+        `Write a concise 1-sentence factual unique selling proposition for "${finalTitle}" from "${info.domain}". Avoid unverified medical or financial claims.`
       );
 
-      const newProdId = 'prod-' + Date.now();
-      const newProduct = {
-        id: newProdId,
-        url: info.parsed.href,
-        domain: info.domain,
-        sourceAdapter: info.adapter,
-        extractionMethod: liveFetched ? 'Live HTML / JSON-LD Fetch' : 'URL Domain & Metadata Adapter',
+      const prodId = 'prod-' + Date.now();
+      const images = [
+        generateProductSvg(finalTitle, brandGuess + ' • Asset', '#4F7CFF', '#39C6E6'),
+        generateProductSvg('Feature Highlight', info.domain, '#315ECA', '#10B981')
+      ];
+
+      const pack = buildStarterCampaignPack({
+        prodId,
         title: finalTitle,
         brand: brandGuess,
         category: 'Consumer & Lifestyle Goods',
-        price: liveFetched?.price || '$89.00',
-        discountPrice: liveFetched?.price ? '' : '$69.00',
-        description: liveFetched?.description || `Product record extracted from ${info.domain}. Verify exact specs or pricing in Product Library before publishing.`,
+        price: priceVal,
+        discountPrice: discountVal,
+        domain: info.domain,
+        adapter: info.adapter,
+        extractionMethod: liveFetched ? 'Live HTML / JSON-LD Fetch' : 'URL Domain & Metadata Adapter',
+        description: liveFetched?.description || `Product record created from ${info.domain}. Verify exact specs or pricing before publishing.`,
         specs: [
           `Source Domain: ${info.domain}`,
           'Engineered for reliable everyday performance',
           'Standard manufacturer packaging & warranty'
         ],
-        images: [
-          generateProductSvg(finalTitle, brandGuess + ' • Verified', '#4F7CFF', '#39C6E6'),
-          generateProductSvg('Feature Highlight', info.domain, '#315ECA', '#10B981')
-        ],
-        favorite: false,
-        archived: false,
-        tags: [brandGuess, 'Extracted'],
-        createdAt: new Date().toISOString()
-      };
+        images,
+        geminiUsp
+      });
+      pack.newProduct.url = info.parsed.href;
 
-      const displayPrice = newProduct.discountPrice || newProduct.price;
-      const newIntel = {
-        productId: newProdId,
-        identity: `${finalTitle} by ${brandGuess}`,
-        category: newProduct.category,
-        keyFeatures: newProduct.specs.map(s => ({ text: s, origin: 'source' })),
-        customerBenefits: [
-          { text: 'Streamlines daily workflow and saves setup time', origin: 'inference' },
-          { text: 'Compact, practical build suited for everyday use', origin: 'inference' }
-        ],
-        painPoints: [
-          { text: 'Bulky or inconsistent alternatives slow down routine tasks', origin: 'inference' },
-          { text: 'Difficulty comparing real value before purchasing online', origin: 'inference' }
-        ],
-        targetAudience: 'Value-conscious online shoppers, creators, and modern households.',
-        audiencePersona: `Jordan (30), digital professional seeking reliable everyday gear from ${brandGuess}.`,
-        buyingMotivation: ['Time savings', 'Clean aesthetics', `Clear pricing (${displayPrice})`],
-        usp: geminiUsp ? geminiUsp.trim() : `${finalTitle} delivers clean everyday utility at ${displayPrice}.`,
-        competitiveAdvantages: [
-          { text: `Direct online listing price at ${displayPrice}`, origin: 'source' }
-        ],
-        priceAnalysis: `Listed at ${displayPrice}. Positioned for high-clarity short-form value breakdowns.`,
-        marketingAngles: [
-          { title: 'Everyday Routine Upgrade', desc: 'Demonstrate the immediate before-and-after workflow improvement.' },
-          { title: 'Smart Value Breakdown', desc: `Highlight core features at the ${displayPrice} price point.` }
-        ],
-        contentOpportunities: [
-          '15s vertical product showcase with kinetic captions',
-          '6-slide educational carousel highlighting top specs'
-        ],
-        suggestedCta: `Check ${finalTitle} availability today at ${displayPrice}.`
-      };
-
-      const newHooks = [
-        { id: 'hk-' + Date.now() + '-1', category: 'Problem-based', text: `Still dealing with frustrating daily setups? Meet ${finalTitle}.`, selected: true },
-        { id: 'hk-' + Date.now() + '-2', category: 'Curiosity-based', text: `The #1 detail people overlook before buying ${finalTitle}.`, selected: false },
-        { id: 'hk-' + Date.now() + '-3', category: 'Emotional', text: `Make your daily routine smoother and calmer with ${finalTitle}.`, selected: false },
-        { id: 'hk-' + Date.now() + '-4', category: 'Benefit-driven', text: `Upgrade your daily workflow in seconds with ${finalTitle}.`, selected: false },
-        { id: 'hk-' + Date.now() + '-5', category: 'Comparison', text: `Old cluttered setup vs. ${finalTitle}—see the difference immediately.`, selected: false },
-        { id: 'hk-' + Date.now() + '-6', category: 'Storytelling', text: `Here is what changed when I switched to ${finalTitle} this week.`, selected: false },
-        { id: 'hk-' + Date.now() + '-7', category: 'Educational', text: `3 things to check before buying in ${newProduct.category}.`, selected: false },
-        { id: 'hk-' + Date.now() + '-8', category: 'Promotional', text: `${finalTitle} is listed at ${displayPrice}—check details now.`, selected: false },
-        { id: 'hk-' + Date.now() + '-9', category: 'Social proof', text: `Why smart buyers are bookmarking ${finalTitle} right now.`, selected: false },
-        { id: 'hk-' + Date.now() + '-10', category: 'Direct response', text: `Tap below to inspect full specs for ${finalTitle} (${displayPrice}).`, selected: false }
-      ];
-
-      const newScript = {
-        id: 'scr-' + Date.now(),
-        productId: newProdId,
-        title: `30s Launch Cut — ${finalTitle}`,
-        audience: 'Online shoppers & everyday creators',
-        platform: 'TikTok / Reels / Shorts',
-        format: 'Short-form Vertical Video',
-        duration: 30,
-        angle: 'Everyday Routine Upgrade',
-        style: 'Clear & Persuasive',
-        lang: state.lang,
-        hook: newHooks[0].text,
-        body: `${finalTitle} from ${brandGuess} is built to simplify your daily workflow with clean engineering and reliable performance. Currently listed at ${displayPrice}.`,
-        cta: `Tap the product link to inspect full details for ${finalTitle}.`,
-        captions: {
-          instagram: `Meet ${finalTitle} ✨ Built for cleaner, faster daily routines. Listed at ${displayPrice}. Check the link in bio!`,
-          tiktok: `Quick look at ${finalTitle} 👀 Worth ${displayPrice}? #productreview #smartfinds #unboxing`,
-          youtube: `${finalTitle} Overview & Key Features (${displayPrice})`,
-          facebook: `Discover ${finalTitle} by ${brandGuess}. Streamlined design and reliable performance at ${displayPrice}.`,
-          x: `${finalTitle} by ${brandGuess} — clean design, practical features, listed at ${displayPrice}.`
-        },
-        hashtags: ['#ProductFlowAI', `#${brandGuess.replace(/\W/g, '')}`, '#SmartFinds', '#ProductShowcase'],
-        seo: {
-          title: `${finalTitle} Review, Specs & Price (${displayPrice})`,
-          keywords: [finalTitle.toLowerCase(), brandGuess.toLowerCase(), 'product review'],
-          searchIntent: 'Commercial Investigation',
-          description: `Complete overview and campaign breakdown for ${finalTitle}.`,
-          tags: [finalTitle, brandGuess, 'review']
-        },
-        versions: [{ label: 'v1.0 Auto-Generated', timestamp: new Date().toLocaleTimeString(), hook: newHooks[0].text, body: `${finalTitle} from ${brandGuess} is built to simplify your daily workflow.` }]
-      };
-
-      const newCampaign = {
-        id: 'cmp-' + Date.now(),
-        productId: newProdId,
-        name: `${finalTitle} — Multi-Channel Wave`,
-        status: 'ready_for_review',
-        qualityScore: 89,
-        aspectRatio: '9:16',
-        mediaMode: 'Image-to-Video',
-        motionEffect: 'Ken Burns',
-        voiceGender: 'Female (Studio Warm)',
-        voiceSpeed: 1.0,
-        platforms: ['youtube', 'instagram', 'tiktok'],
-        scheduledUtc: '2026-12-14T15:00:00Z',
-        createdAt: new Date().toISOString()
-      };
-
-      state.products.unshift(newProduct);
-      state.intelligence[newProdId] = newIntel;
-      state.hooks[newProdId] = newHooks;
-      state.scripts.unshift(newScript);
-      state.campaigns.unshift(newCampaign);
-      state.selectedProductId = newProdId;
-      state.activeScriptId = newScript.id;
-      state.activeCampaignId = newCampaign.id;
+      state.products.unshift(pack.newProduct);
+      state.intelligence[prodId] = pack.newIntel;
+      state.hooks[prodId] = pack.newHooks;
+      state.scripts.unshift(pack.newScript);
+      state.campaigns.unshift(pack.newCampaign);
+      state.selectedProductId = prodId;
+      state.activeScriptId = pack.newScript.id;
+      state.activeCampaignId = pack.newCampaign.id;
       state.credits.used = Math.min(state.credits.total, state.credits.used + 25);
       state.credits.aiTokens += 3400;
       state.auditLogs.unshift({
@@ -1156,29 +1240,29 @@
             <button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-[#182338]">✕</button>
           </div>
           <p class="text-xs text-slate-500 dark:text-[#94A3B8]">
-            Enter only verified facts from the product listing. AI distinguishes your verified facts from inferred marketing angles.
+            Enter verified facts from the product listing. AI separates your verified facts from inferred marketing angles.
           </p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
               <label class="font-semibold block mb-1">Product Name *</label>
-              <input id="mf-title" value="${prefill.title || ''}" placeholder="e.g., HydroFlask Trail Bottle 32oz" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
+              <input id="mf-title" value="${escapeAttr(prefill.title || '')}" placeholder="e.g., HydroFlask Trail Bottle 32oz" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
             </div>
             <div>
               <label class="font-semibold block mb-1">Brand *</label>
-              <input id="mf-brand" value="${prefill.brand || ''}" placeholder="e.g., HydroFlask" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
+              <input id="mf-brand" value="${escapeAttr(prefill.brand || '')}" placeholder="e.g., HydroFlask" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
             </div>
             <div>
               <label class="font-semibold block mb-1">Category</label>
-              <input id="mf-cat" value="${prefill.category || 'Outdoor & Hydration'}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
+              <input id="mf-cat" value="${escapeAttr(prefill.category || 'Outdoor & Hydration')}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
             </div>
             <div>
-              <label class="font-semibold block mb-1">Price / Discount Price</label>
-              <input id="mf-price" value="$44.95" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
+              <label class="font-semibold block mb-1">Price</label>
+              <input id="mf-price" value="${escapeAttr(prefill.price || '$44.95')}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
             </div>
           </div>
           <div class="text-xs">
             <label class="font-semibold block mb-1">Verified Description & Key Features (one per line)</label>
-            <textarea id="mf-specs" rows="3" placeholder="TempShield double-wall vacuum insulation&#10;24 hours cold, 12 hours hot&#10;18/8 pro-grade stainless steel" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"></textarea>
+            <textarea id="mf-specs" rows="3" placeholder="Double-wall vacuum insulation&#10;Leak-proof cap design&#10;Durable stainless steel body" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"></textarea>
           </div>
           <div class="text-xs">
             <label class="font-semibold block mb-1">Upload Product Photo (Local File)</label>
@@ -1186,7 +1270,7 @@
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700">Cancel</button>
-            <button onclick="submitManualFallback('${prefill.url || 'https://manual-entry.local'}')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">Save & Generate Intelligence</button>
+            <button onclick="submitManualFallback('${escapeAttr(prefill.url || 'https://manual-entry.local')}')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">Save & Build Campaign</button>
           </div>
         </div>
       `);
@@ -1215,48 +1299,31 @@
           ? [uploadedDataUrl, generateProductSvg(title, brand + ' • Verified', '#4F7CFF', '#39C6E6')]
           : [generateProductSvg(title, brand + ' • Verified', '#4F7CFF', '#39C6E6')];
 
-        const prod = {
-          id: prodId,
-          url: sourceUrl,
-          domain: 'manual-verified-entry',
-          sourceAdapter: 'Manual Fallback Entry',
-          extractionMethod: 'User-Provided Verified Input',
+        const pack = buildStarterCampaignPack({
+          prodId,
           title,
           brand,
           category,
           price,
           discountPrice: '',
+          domain: 'manual-verified-entry',
+          adapter: 'Manual Fallback Entry',
+          extractionMethod: 'User-Provided Verified Input',
           description: specs.join('. '),
           specs,
           images,
-          favorite: true,
-          archived: false,
-          tags: [brand, 'Manual Verified'],
-          createdAt: new Date().toISOString()
-        };
+          geminiUsp: null
+        });
+        pack.newProduct.url = sourceUrl;
 
-        state.products.unshift(prod);
-        state.intelligence[prodId] = {
-          productId: prodId,
-          identity: `${title} by ${brand}`,
-          category,
-          keyFeatures: specs.map(s => ({ text: s, origin: 'source' })),
-          customerBenefits: [{ text: `Delivers ${specs[0]} for everyday reliability`, origin: 'inference' }],
-          painPoints: [{ text: 'Replacing unreliable or low-durability alternatives', origin: 'inference' }],
-          targetAudience: `Buyers seeking verified quality in ${category}`,
-          audiencePersona: `Verified Buyer Persona for ${brand}`,
-          buyingMotivation: ['Verified product specs', `Transparent pricing (${price})`],
-          usp: `${title} — ${specs[0]}`,
-          competitiveAdvantages: [{ text: 'User-verified specifications without inflated claims', origin: 'source' }],
-          priceAnalysis: `Verified price: ${price}.`,
-          marketingAngles: [{ title: 'Fact-First Product Showcase', desc: 'Highlight verified specifications clearly.' }],
-          contentOpportunities: ['Vertical feature walkthrough', 'Carousel spec breakdown'],
-          suggestedCta: `Learn more about ${title} (${price}).`
-        };
-        state.hooks[prodId] = [
-          { id: 'hk-' + Date.now(), category: 'Benefit-driven', text: `Here is why ${title} stands out in ${category}.`, selected: true }
-        ];
+        state.products.unshift(pack.newProduct);
+        state.intelligence[prodId] = pack.newIntel;
+        state.hooks[prodId] = pack.newHooks;
+        state.scripts.unshift(pack.newScript);
+        state.campaigns.unshift(pack.newCampaign);
         state.selectedProductId = prodId;
+        state.activeScriptId = pack.newScript.id;
+        state.activeCampaignId = pack.newCampaign.id;
         saveState();
         closeModal();
         navigate('intelligence');
@@ -1279,14 +1346,14 @@
       const checks = [
         { name: 'Product Identity Alignment', status: product?.title ? 'Pass' : 'Fail', note: product?.title || 'Missing product' },
         { name: 'Price Consistency', status: product?.price ? 'Pass' : 'Warning', note: `Listed: ${product?.discountPrice || product?.price || 'N/A'}` },
-        { name: 'Script Hook & Body Coherence', status: script?.hook && script?.body ? 'Pass' : 'Fail', note: 'Hook matches product value prop' },
-        { name: 'Subtitle & On-Screen Text', status: state.storyboard.length > 0 ? 'Pass' : 'Warning', note: `${state.storyboard.length} scene captions synced` },
+        { name: 'Script Hook & Body Coherence', status: script?.hook && script?.body ? 'Pass' : 'Fail', note: 'Hook and body present' },
+        { name: 'Subtitle & On-Screen Text', status: state.storyboard.length > 0 ? 'Pass' : 'Warning', note: `${state.storyboard.length} scene captions` },
         { name: 'Voiceover / Audio Track', status: campaign?.voiceGender ? 'Pass' : 'Warning', note: campaign?.voiceGender || 'Default TTS' },
         { name: 'Aspect Ratio Fit', status: ['9:16', '16:9', '1:1', '4:5'].includes(campaign?.aspectRatio) ? 'Pass' : 'Fail', note: campaign?.aspectRatio || '9:16' },
         { name: 'Duration Compliance', status: (script?.duration || 30) <= 90 ? 'Pass' : 'Warning', note: `${script?.duration || 30}s runtime` },
-        { name: 'Clear Call-To-Action (CTA)', status: script?.cta ? 'Pass' : 'Warning', note: script?.cta ? 'CTA verified' : 'Missing CTA' },
-        { name: 'Visual Asset Resolution', status: (product?.images?.length || 0) >= 1 ? 'Pass' : 'Fail', note: `${product?.images?.length || 0} crisp product assets` },
-        { name: 'Unsubstantiated Claim Guard', status: /cure|100% guaranteed|miracle|menyembuhkan/i.test((script?.body || '') + (script?.hook || '')) ? 'Fail' : 'Pass', note: 'No prohibited medical/financial guarantees detected' },
+        { name: 'Clear Call-To-Action (CTA)', status: script?.cta ? 'Pass' : 'Warning', note: script?.cta ? 'CTA present' : 'Missing CTA' },
+        { name: 'Visual Asset Resolution', status: (product?.images?.length || 0) >= 1 ? 'Pass' : 'Fail', note: `${product?.images?.length || 0} product assets` },
+        { name: 'Unsubstantiated Claim Guard', status: /\b(cure|100% guaranteed|miracle|menyembuhkan)\b/i.test((script?.body || '') + ' ' + (script?.hook || '')) ? 'Fail' : 'Pass', note: 'No prohibited claim keywords detected' },
         { name: 'Platform Metadata Readiness', status: script?.captions?.instagram && script?.hashtags?.length ? 'Pass' : 'Warning', note: `${script?.hashtags?.length || 0} hashtags prepared` }
       ];
       const passCount = checks.filter(c => c.status === 'Pass').length;
@@ -1323,7 +1390,7 @@
 
       if (canvasAnimFrame) cancelAnimationFrame(canvasAnimFrame);
       let startTime = performance.now();
-      const totalDurMs = Math.max(4000, scenes.reduce((acc, s) => acc + (s.duration || 5), 0) * 350);
+      const totalDurMs = Math.max(4000, scenes.reduce((acc, s) => acc + (Number(s.duration) || 5), 0) * 350);
 
       function draw(now) {
         if (!document.getElementById(canvasId)) return;
@@ -1345,14 +1412,12 @@
         const sceneIdx = Math.min(scenes.length - 1, Math.floor(progress * scenes.length));
         const sc = scenes[sceneIdx] || { onScreenText: product?.title, narration: '', number: 1 };
 
-        // Background
         const grad = ctx.createLinearGradient(0, 0, w, h);
         grad.addColorStop(0, '#0B1020');
         grad.addColorStop(1, '#182338');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
 
-        // Product Image with Ken Burns / Pan / Zoom motion
         const activeImg = imgEls[sc.imageIdx % Math.max(1, imgEls.length)];
         if (activeImg && activeImg.complete) {
           const motion = campaign?.motionEffect || 'Ken Burns';
@@ -1369,7 +1434,6 @@
           ctx.restore();
         }
 
-        // Top Mode Badge
         ctx.fillStyle = 'rgba(79, 124, 255, 0.92)';
         ctx.beginPath();
         ctx.roundRect(20, 20, 175, 26, 13);
@@ -1378,7 +1442,6 @@
         ctx.font = 'bold 10px Inter, sans-serif';
         ctx.fillText(`SCENE ${sc.number}/${scenes.length} • ${campaign?.mediaMode || 'Video'}`, 30, 37);
 
-        // UGC Presenter Overlay if UGC mode selected
         if (campaign?.mediaMode === 'UGC-Style') {
           ctx.fillStyle = 'rgba(17, 24, 39, 0.9)';
           ctx.beginPath();
@@ -1392,7 +1455,6 @@
           ctx.fillText('AI UGC', w - 65, 51);
         }
 
-        // Bottom Caption Card
         const cardY = h * 0.67;
         ctx.fillStyle = 'rgba(17, 24, 39, 0.9)';
         ctx.beginPath();
@@ -1424,7 +1486,6 @@
         }
         ctx.fillText(line, 30, ly);
 
-        // Progress Bar
         ctx.fillStyle = 'rgba(255,255,255,0.18)';
         ctx.fillRect(18, h - 14, w - 36, 4);
         ctx.fillStyle = '#4F7CFF';
@@ -1443,10 +1504,10 @@
         link.download = 'productflow-video-frame.png';
         link.href = canvas.toDataURL('image/png');
         link.click();
-        showToast('Exported high-res frame snapshot (MediaRecorder unavailable in this browser).', 'info');
+        showToast('Exported PNG frame snapshot (MediaRecorder unavailable).', 'info');
         return;
       }
-      showToast('Rendering 4-second video file...', 'info');
+      showToast('Recording 4-second video clip from canvas...', 'info');
       const stream = canvas.captureStream(30);
       const chunks = [];
       let recorder;
@@ -1465,7 +1526,7 @@
         a.click();
         state.credits.renderMinutes = +(state.credits.renderMinutes + 0.5).toFixed(1);
         saveState();
-        showToast('Video downloaded (.webm) successfully!', 'success');
+        showToast('Video downloaded (.webm, 4s clip)!', 'success');
       };
       recorder.start();
       setTimeout(() => recorder.stop(), 4000);
@@ -1475,15 +1536,15 @@
       const script = state.scripts.find(s => s.id === state.activeScriptId) || state.scripts[0];
       const campaign = state.campaigns.find(c => c.id === state.activeCampaignId) || state.campaigns[0];
       if (!('speechSynthesis' in window)) {
-        showToast('Browser speech synthesis unavailable; audio track configured for server TTS adapter.', 'info');
+        showToast('Browser speech synthesis unavailable.', 'info');
         return;
       }
       window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(`${script.hook} ${script.body}`);
+      const utter = new SpeechSynthesisUtterance(`${script?.hook || ''} ${script?.body || ''}`);
       utter.lang = state.lang === 'id' ? 'id-ID' : 'en-US';
       utter.rate = campaign?.voiceSpeed || 1.0;
       window.speechSynthesis.speak(utter);
-      showToast(`Playing voiceover (${campaign?.voiceGender || 'Studio'})...`, 'info');
+      showToast(`Playing browser TTS voiceover (${campaign?.voiceGender || 'Studio'})...`, 'info');
     }
 
     function renderCarouselCanvasPreview() {
@@ -1502,19 +1563,17 @@
       ctx.lineWidth = 4;
       ctx.strokeRect(16, 16, 400, 508);
 
-      // Pill badge
       ctx.fillStyle = slide.accent || '#4F7CFF';
       ctx.beginPath();
       ctx.roundRect(36, 40, 145, 26, 13);
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
       ctx.font = 'bold 10px Inter, sans-serif';
-      ctx.fillText(slide.badge, 50, 57);
+      ctx.fillText(String(slide.badge || '').slice(0, 22), 50, 57);
 
-      // Headline
       ctx.fillStyle = '#F8FAFC';
       ctx.font = 'bold 24px Plus Jakarta Sans, sans-serif';
-      const words = slide.headline.split(' ');
+      const words = String(slide.headline || '').split(' ');
       let line = '', y = 112;
       for (const w of words) {
         if (ctx.measureText(line + w).width > 360) {
@@ -1527,10 +1586,9 @@
       }
       ctx.fillText(line, 36, y);
 
-      // Subtext
       ctx.fillStyle = '#94A3B8';
       ctx.font = '14px Inter, sans-serif';
-      const bWords = slide.subtext.split(' ');
+      const bWords = String(slide.subtext || '').split(' ');
       let bLine = '', by = y + 36;
       for (const w of bWords) {
         if (ctx.measureText(bLine + w).width > 360) {
@@ -1543,7 +1601,6 @@
       }
       ctx.fillText(bLine, 36, by);
 
-      // Product thumbnail at bottom right
       const imgSrc = product?.images?.[slide.imageIdx % Math.max(1, product.images.length)];
       if (imgSrc) {
         const im = new Image();
@@ -1563,7 +1620,7 @@
       ctx.fillText(`SLIDE ${state.selectedSlideIdx + 1} / ${state.carousel.length}`, 36, 495);
     }
 
-    function exportCarouselSlidePng(slideIndex) {
+    function exportCarouselSlidePng(slideIndex, silent = false) {
       const slide = state.carousel[slideIndex];
       if (!slide) return;
       const c = document.createElement('canvas');
@@ -1582,11 +1639,11 @@
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
       ctx.font = 'bold 24px Inter, sans-serif';
-      ctx.fillText(slide.badge, 128, 146);
+      ctx.fillText(String(slide.badge || '').slice(0, 22), 128, 146);
 
       ctx.fillStyle = '#F8FAFC';
       ctx.font = 'bold 64px Plus Jakarta Sans, sans-serif';
-      const words = slide.headline.split(' ');
+      const words = String(slide.headline || '').split(' ');
       let line = '', y = 320;
       for (const w of words) {
         if (ctx.measureText(line + w).width > 880) {
@@ -1601,7 +1658,7 @@
 
       ctx.fillStyle = '#94A3B8';
       ctx.font = '38px Inter, sans-serif';
-      const bWords = slide.subtext.split(' ');
+      const bWords = String(slide.subtext || '').split(' ');
       let bLine = '', by = y + 120;
       for (const w of bWords) {
         if (ctx.measureText(bLine + w).width > 880) {
@@ -1622,11 +1679,19 @@
       a.download = `carousel-slide-${slideIndex + 1}.png`;
       a.href = c.toDataURL('image/png');
       a.click();
-      showToast(`Exported Slide ${slideIndex + 1} as 1080x1350 PNG!`, 'success');
+      if (!silent) showToast(`Exported Slide ${slideIndex + 1} as 1080x1350 PNG!`, 'success');
+    }
+
+    async function exportAllCarouselSlidesPng() {
+      for (let i = 0; i < state.carousel.length; i++) {
+        exportCarouselSlidePng(i, true);
+        await new Promise(r => setTimeout(r, 180));
+      }
+      showToast(`Exported all ${state.carousel.length} carousel slides as PNG!`, 'success');
     }
 
     // =========================================================================
-    // 8. ALL 18 PAGE VIEW RENDERERS
+    // 8. PAGE VIEW RENDERERS
     // =========================================================================
     function renderCurrentView() {
       const container = document.getElementById('main-view');
@@ -1636,7 +1701,6 @@
       const script = state.scripts.find(x => x.id === state.activeScriptId) || state.scripts[0];
       const campaign = state.campaigns.find(x => x.id === state.activeCampaignId) || state.campaigns[0];
 
-      // 1. OVERVIEW DASHBOARD
       if (p === 'overview') {
         const connectedCount = Object.values(state.socialAccounts).filter(a => a.connected).length;
         container.innerHTML = `
@@ -1647,23 +1711,23 @@
                   <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-[#315ECA]/10 dark:bg-[#4F7CFF]/15 text-[#315ECA] dark:text-[#39C6E6]">
                     ⚡ AI Product-to-Marketing Automation Platform
                   </span>
-                  <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-3">${t('tagline')}</h1>
-                  <p class="text-sm text-slate-600 dark:text-[#94A3B8] mt-2 leading-relaxed">${t('heroSub')}</p>
+                  <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-3">${escapeHtml(t('tagline'))}</h1>
+                  <p class="text-sm text-slate-600 dark:text-[#94A3B8] mt-2 leading-relaxed">${escapeHtml(t('heroSub'))}</p>
                 </div>
                 <div class="flex flex-wrap gap-2 shrink-0">
                   <button onclick="navigate('create')" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white shadow-md shadow-[#4F7CFF]/20 hover:opacity-95">
-                    ✨ ${t('newCampaignBtn')}
+                    ✨ ${escapeHtml(t('newCampaignBtn'))}
                   </button>
                   <button onclick="openManualFallbackForm()" class="px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] hover:border-[#4F7CFF]">
-                    📝 ${t('manualFallbackBtn')}
+                    📝 ${escapeHtml(t('manualFallbackBtn'))}
                   </button>
                 </div>
               </div>
 
               <div class="mt-6 flex flex-col sm:flex-row gap-2.5">
-                <input id="overview-url-input" type="url" placeholder="${t('urlPlaceholder')}" class="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-4 py-3 text-xs outline-none focus:border-[#4F7CFF]" />
+                <input id="overview-url-input" type="url" placeholder="${escapeAttr(t('urlPlaceholder'))}" class="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-4 py-3 text-xs outline-none focus:border-[#4F7CFF]" />
                 <button onclick="runUrlExtractionPipeline(document.getElementById('overview-url-input').value)" class="px-5 py-3 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#4F7CFF] to-[#39C6E6] text-white shadow-md hover:opacity-95 shrink-0">
-                  ${t('extractBtn')} →
+                  ${escapeHtml(t('extractBtn'))} →
                 </button>
               </div>
             </div>
@@ -1681,7 +1745,7 @@
               </div>
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
                 <div class="text-xs text-slate-500 dark:text-[#94A3B8]">Avg. Quality Score</div>
-                <div class="text-2xl font-extrabold mt-1">${campaign ? campaign.qualityScore : 90}/100</div>
+                <div class="text-2xl font-extrabold mt-1">${campaign ? Number(campaign.qualityScore) : 90}/100</div>
                 <div class="text-[11px] text-emerald-500 mt-1">11-point pre-publish audit</div>
               </div>
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
@@ -1694,21 +1758,21 @@
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5">
                 <div class="flex items-center justify-between mb-4">
-                  <h2 class="font-bold text-sm">Background Pipeline Jobs</h2>
+                  <h2 class="font-bold text-sm">Pipeline Jobs</h2>
                   <button onclick="navigate('create')" class="text-xs font-semibold text-[#315ECA] dark:text-[#39C6E6]">+ New Job</button>
                 </div>
                 <div class="space-y-3">
                   ${state.jobs.slice(0, 4).map(j => `
                     <div class="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50 dark:bg-[#182338] p-3.5">
                       <div class="flex items-center justify-between gap-2">
-                        <div class="font-semibold text-xs truncate">${j.productTitle}</div>
+                        <div class="font-semibold text-xs truncate">${escapeHtml(j.productTitle)}</div>
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
                           j.stage === 'failed' || j.stage === 'cancelled' ? 'bg-rose-500/15 text-rose-400' : 'bg-emerald-500/15 text-emerald-400'
-                        }">${j.stage.replace(/_/g, ' ')}</span>
+                        }">${escapeHtml(String(j.stage).replace(/_/g, ' '))}</span>
                       </div>
-                      <div class="text-[11px] text-slate-500 dark:text-[#94A3B8] truncate mt-1">${j.url}</div>
+                      <div class="text-[11px] text-slate-500 dark:text-[#94A3B8] truncate mt-1">${escapeHtml(j.url)}</div>
                       <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mt-2.5 overflow-hidden">
-                        <div class="h-full bg-[#4F7CFF]" style="width:${j.progress}%"></div>
+                        <div class="h-full bg-[#4F7CFF]" style="width:${Number(j.progress) || 0}%"></div>
                       </div>
                     </div>
                   `).join('')}
@@ -1726,10 +1790,10 @@
                     return `
                       <div class="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50 dark:bg-[#182338] p-3.5 flex items-center justify-between gap-3">
                         <div class="min-w-0">
-                          <div class="font-semibold text-xs truncate">${c.name}</div>
-                          <div class="text-[11px] text-slate-500 dark:text-[#94A3B8] mt-0.5">${pr?.title || 'Product'} • ${c.aspectRatio} • QC ${c.qualityScore}/100</div>
+                          <div class="font-semibold text-xs truncate">${escapeHtml(c.name)}</div>
+                          <div class="text-[11px] text-slate-500 dark:text-[#94A3B8] mt-0.5">${escapeHtml(pr?.title || 'Product')} • ${escapeHtml(c.aspectRatio)} • QC ${Number(c.qualityScore)}/100</div>
                         </div>
-                        <button onclick="state.activeCampaignId='${c.id}'; state.selectedProductId='${c.productId}'; navigate('review')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white shrink-0">
+                        <button onclick="state.activeCampaignId='${escapeAttr(c.id)}'; selectProductContext('${escapeAttr(c.productId)}'); navigate('review')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white shrink-0">
                           Open Review
                         </button>
                       </div>
@@ -1743,30 +1807,29 @@
         return;
       }
 
-      // 2. CREATE CONTENT (PRODUCT EXTRACTION ENGINE + PIPELINE RUNNER)
       if (p === 'create') {
         const stagesList = ['queued', 'extracting', 'analyzing', 'generating', 'storyboarding', 'producing_media', 'quality_check', 'ready_for_review'];
         const latestJob = state.jobs[0];
         container.innerHTML = `
           <div class="space-y-6">
             <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-6">
-              <h1 class="text-xl font-extrabold">${t('pages.create')}</h1>
+              <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.create'))}</h1>
               <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">
-                Priority extraction chain: 1. Structured JSON-LD → 2. Page Metadata → 3. HTML Extraction → 4. Official API → 5. Manual Fallback.
+                Extraction chain: JSON-LD / OpenGraph / HTML fetch (subject to CORS & marketplace restrictions) with Manual Fallback.
               </p>
 
               <div class="mt-5 flex flex-col sm:flex-row gap-3">
-                <input id="create-url-input" type="url" placeholder="${t('urlPlaceholder')}" class="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-4 py-3 text-xs outline-none focus:border-[#4F7CFF]" />
+                <input id="create-url-input" type="url" placeholder="${escapeAttr(t('urlPlaceholder'))}" class="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-4 py-3 text-xs outline-none focus:border-[#4F7CFF]" />
                 <button onclick="runUrlExtractionPipeline(document.getElementById('create-url-input').value)" class="px-5 py-3 rounded-xl text-xs font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white shrink-0">
-                  ${t('extractBtn')}
+                  ${escapeHtml(t('extractBtn'))}
                 </button>
                 <button onclick="openManualFallbackForm()" class="px-4 py-3 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] shrink-0">
-                  ${t('manualFallbackBtn')}
+                  ${escapeHtml(t('manualFallbackBtn'))}
                 </button>
               </div>
 
               <div class="mt-4 flex flex-wrap items-center gap-2 text-[11px]">
-                <span class="text-slate-400">Test Domain Adapters:</span>
+                <span class="text-slate-400">Sample URLs:</span>
                 <button onclick="document.getElementById('create-url-input').value='https://nordicgear.myshopify.com/products/nomad-tech-pouch'" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#182338] hover:border-[#4F7CFF] border border-transparent">Shopify Store</button>
                 <button onclick="document.getElementById('create-url-input').value='https://www.amazon.com/dp/B09XSAMPLE-ergonomic-stand'" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#182338] hover:border-[#4F7CFF] border border-transparent">Amazon Listing</button>
                 <button onclick="document.getElementById('create-url-input').value='https://shopee.co.id/product/12345/wireless-mic-kit'" class="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-500 border border-amber-500/30">Shopee (Triggers Fallback)</button>
@@ -1776,14 +1839,14 @@
             <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-6">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
-                  <h2 class="font-bold text-sm">Real-Time Pipeline Stage Monitor</h2>
-                  ${latestJob ? `<span class="text-xs font-mono text-slate-400">${latestJob.id} • ${latestJob.updatedAt}</span>` : ''}
+                  <h2 class="font-bold text-sm">Pipeline Stage Monitor</h2>
+                  ${latestJob ? `<span class="text-xs font-mono text-slate-400">${escapeHtml(latestJob.id)} • ${escapeHtml(latestJob.updatedAt)}</span>` : ''}
                 </div>
                 ${latestJob ? `
                   <div class="flex gap-2 text-xs">
                     <button onclick="state.jobs[0].paused=!state.jobs[0].paused; renderCurrentView()" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">${latestJob.paused ? '▶ Resume' : '⏸ Pause'}</button>
                     <button onclick="state.jobs[0].stage='cancelled'; saveState(); renderCurrentView()" class="px-3 py-1.5 rounded-lg border border-rose-500/40 text-rose-400">Cancel</button>
-                    <button onclick="runUrlExtractionPipeline('${latestJob.url}')" class="px-3 py-1.5 rounded-lg bg-[#315ECA] dark:bg-[#4F7CFF] text-white">↻ Retry</button>
+                    <button onclick="runUrlExtractionPipeline(state.jobs[0].url)" class="px-3 py-1.5 rounded-lg bg-[#315ECA] dark:bg-[#4F7CFF] text-white">↻ Retry</button>
                   </div>
                 ` : ''}
               </div>
@@ -1799,7 +1862,7 @@
                         : 'border-slate-200 dark:border-slate-800 text-slate-400'
                     }">
                       <div class="text-[10px]">Step ${idx + 1}</div>
-                      <div class="text-[11px] mt-0.5 capitalize">${st.replace(/_/g, ' ')}</div>
+                      <div class="text-[11px] mt-0.5 capitalize">${escapeHtml(st.replace(/_/g, ' '))}</div>
                     </div>
                   `;
                 }).join('')}
@@ -1807,8 +1870,8 @@
 
               ${latestJob?.error ? `
                 <div class="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-300 flex items-center justify-between gap-3">
-                  <span>⚠️ ${latestJob.error}</span>
-                  <button onclick="openManualFallbackForm({ url: '${latestJob.url}', title: '${latestJob.productTitle}' })" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-semibold shrink-0">Open Fallback</button>
+                  <span>⚠️ ${escapeHtml(latestJob.error)}</span>
+                  <button onclick="openManualFallbackForm({ url: state.jobs[0].url, title: state.jobs[0].productTitle })" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-semibold shrink-0">Open Fallback</button>
                 </div>
               ` : ''}
             </div>
@@ -1817,7 +1880,6 @@
         return;
       }
 
-      // 3. PRODUCT INTELLIGENCE
       if (p === 'intelligence') {
         if (!product || !intel) {
           container.innerHTML = `<div class="p-8 text-center text-sm text-slate-400">No product selected. Extract a product first.</div>`;
@@ -1827,12 +1889,12 @@
           <div class="space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h1 class="text-xl font-extrabold">${t('pages.intelligence')}</h1>
-                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">14-point Product Intelligence Profile distinguishing source-verified facts from AI inferences.</p>
+                <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.intelligence'))}</h1>
+                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Product Intelligence Profile separating source-verified facts from AI inferences.</p>
               </div>
               <div class="flex items-center gap-2">
-                <select onchange="state.selectedProductId=this.value; saveState(); renderCurrentView()" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#182338] px-3 py-2 text-xs font-medium">
-                  ${state.products.map(pr => `<option value="${pr.id}" ${pr.id === product.id ? 'selected' : ''}>${pr.title}</option>`).join('')}
+                <select onchange="selectProductContext(this.value); renderCurrentView()" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#182338] px-3 py-2 text-xs font-medium">
+                  ${state.products.map(pr => `<option value="${escapeAttr(pr.id)}" ${pr.id === product.id ? 'selected' : ''}>${escapeHtml(pr.title)}</option>`).join('')}
                 </select>
                 <button onclick="navigate('content-studio')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">
                   Generate Content →
@@ -1841,78 +1903,78 @@
             </div>
 
             <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 flex flex-col md:flex-row gap-5">
-              <img src="${product.images[0]}" alt="${product.title}" class="w-full md:w-44 h-44 object-cover rounded-2xl border border-slate-200 dark:border-slate-700 shrink-0"/>
+              <img src="${escapeAttr(product.images[0] || '')}" alt="${escapeAttr(product.title)}" class="w-full md:w-44 h-44 object-cover rounded-2xl border border-slate-200 dark:border-slate-700 shrink-0"/>
               <div class="flex-1 space-y-2">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400">${product.sourceAdapter}</span>
-                  <span class="text-xs text-slate-400">${intel.category}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400">${escapeHtml(product.sourceAdapter)}</span>
+                  <span class="text-xs text-slate-400">${escapeHtml(intel.category)}</span>
                 </div>
-                <h2 class="text-lg font-bold">${intel.identity}</h2>
-                <p class="text-xs text-slate-600 dark:text-[#94A3B8]">${product.description}</p>
+                <h2 class="text-lg font-bold">${escapeHtml(intel.identity)}</h2>
+                <p class="text-xs text-slate-600 dark:text-[#94A3B8]">${escapeHtml(product.description)}</p>
                 <div class="pt-2 flex flex-wrap gap-4 text-xs">
-                  <div><span class="text-slate-400">Price:</span> <strong>${product.discountPrice || product.price}</strong> ${product.discountPrice ? `<span class="line-through text-slate-400">${product.price}</span>` : ''}</div>
-                  <div><span class="text-slate-400">USP:</span> <span class="text-[#315ECA] dark:text-[#39C6E6] font-medium">${intel.usp}</span></div>
+                  <div><span class="text-slate-400">Price:</span> <strong>${escapeHtml(product.discountPrice || product.price)}</strong> ${product.discountPrice ? `<span class="line-through text-slate-400">${escapeHtml(product.price)}</span>` : ''}</div>
+                  <div><span class="text-slate-400">USP:</span> <span class="text-[#315ECA] dark:text-[#39C6E6] font-medium">${escapeHtml(intel.usp)}</span></div>
                 </div>
               </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-2">
-                <div class="font-bold text-sm">3. Key Features (Source-Verified)</div>
+                <div class="font-bold text-sm">Key Features (Source-Verified)</div>
                 ${intel.keyFeatures.map(f => `
                   <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338] flex items-start justify-between gap-2">
-                    <span>${f.text}</span>
+                    <span>${escapeHtml(f.text)}</span>
                     <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-emerald-500/15 text-emerald-400 shrink-0">Verified</span>
                   </div>
                 `).join('')}
               </div>
 
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-2">
-                <div class="font-bold text-sm">4. Customer Benefits & 5. Pain Points</div>
+                <div class="font-bold text-sm">Customer Benefits & Pain Points</div>
                 ${intel.customerBenefits.map(b => `
                   <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338] flex items-start justify-between gap-2">
-                    <span>✅ ${b.text}</span>
+                    <span>✅ ${escapeHtml(b.text)}</span>
                     <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-[#4F7CFF]/15 text-[#4F7CFF] shrink-0">AI Inference</span>
                   </div>
                 `).join('')}
                 ${intel.painPoints.map(pt => `
                   <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338] flex items-start justify-between gap-2">
-                    <span>⚡ ${pt.text}</span>
+                    <span>⚡ ${escapeHtml(pt.text)}</span>
                     <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-[#4F7CFF]/15 text-[#4F7CFF] shrink-0">AI Inference</span>
                   </div>
                 `).join('')}
               </div>
 
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-2.5">
-                <div class="font-bold text-sm">6–8. Target Audience, Persona & Motivation</div>
-                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Target:</strong> ${intel.targetAudience}</div>
-                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Persona:</strong> ${intel.audiencePersona}</div>
-                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Motivation:</strong> ${intel.buyingMotivation.join(' • ')}</div>
+                <div class="font-bold text-sm">Target Audience, Persona & Motivation</div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Target:</strong> ${escapeHtml(intel.targetAudience)}</div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Persona:</strong> ${escapeHtml(intel.audiencePersona)}</div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Motivation:</strong> ${escapeHtml(intel.buyingMotivation.join(' • '))}</div>
               </div>
 
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-2">
-                <div class="font-bold text-sm">9–11. USP, Advantages & Price Analysis</div>
-                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>USP:</strong> ${intel.usp}</div>
-                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Advantages:</strong> ${intel.competitiveAdvantages.map(a => a.text).join('; ')}</div>
-                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Price Analysis:</strong> ${intel.priceAnalysis}</div>
+                <div class="font-bold text-sm">USP, Advantages & Price Analysis</div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>USP:</strong> ${escapeHtml(intel.usp)}</div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Advantages:</strong> ${escapeHtml(intel.competitiveAdvantages.map(a => a.text).join('; '))}</div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Price Analysis:</strong> ${escapeHtml(intel.priceAnalysis)}</div>
               </div>
 
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-2">
-                <div class="font-bold text-sm">12. Marketing Angles</div>
+                <div class="font-bold text-sm">Marketing Angles</div>
                 ${intel.marketingAngles.map(m => `
                   <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]">
-                    <div class="font-semibold text-[#315ECA] dark:text-[#39C6E6]">${m.title}</div>
-                    <div class="text-slate-500 dark:text-[#94A3B8] mt-0.5">${m.desc}</div>
+                    <div class="font-semibold text-[#315ECA] dark:text-[#39C6E6]">${escapeHtml(m.title)}</div>
+                    <div class="text-slate-500 dark:text-[#94A3B8] mt-0.5">${escapeHtml(m.desc)}</div>
                   </div>
                 `).join('')}
               </div>
 
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-2.5">
-                <div class="font-bold text-sm">13. Opportunities & 14. Suggested CTA</div>
+                <div class="font-bold text-sm">Opportunities & Suggested CTA</div>
                 <ul class="space-y-1.5">
-                  ${intel.contentOpportunities.map(op => `<li class="p-2 rounded-xl bg-slate-50 dark:bg-[#182338]">• ${op}</li>`).join('')}
+                  ${intel.contentOpportunities.map(op => `<li class="p-2 rounded-xl bg-slate-50 dark:bg-[#182338]">• ${escapeHtml(op)}</li>`).join('')}
                 </ul>
-                <div class="p-2.5 rounded-xl border border-[#4F7CFF]/40 bg-[#4F7CFF]/10 font-semibold">CTA: ${intel.suggestedCta}</div>
+                <div class="p-2.5 rounded-xl border border-[#4F7CFF]/40 bg-[#4F7CFF]/10 font-semibold">CTA: ${escapeHtml(intel.suggestedCta)}</div>
               </div>
             </div>
           </div>
@@ -1920,17 +1982,19 @@
         return;
       }
 
-      // 4. PRODUCT LIBRARY
       if (p === 'products') {
         const filtered = state.products.filter(pr =>
-          !state.searchQuery || pr.title.toLowerCase().includes(state.searchQuery) || pr.category.toLowerCase().includes(state.searchQuery) || pr.tags.some(tg => tg.toLowerCase().includes(state.searchQuery))
+          !state.searchQuery ||
+          pr.title.toLowerCase().includes(state.searchQuery) ||
+          pr.category.toLowerCase().includes(state.searchQuery) ||
+          pr.tags.some(tg => tg.toLowerCase().includes(state.searchQuery))
         );
         container.innerHTML = `
           <div class="space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 class="text-xl font-extrabold">${t('pages.products')}</h1>
-                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Manage saved product intelligence profiles and spawn multi-angle campaigns.</p>
+                <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.products'))}</h1>
+                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Manage saved product profiles and launch campaigns.</p>
               </div>
               <button onclick="openManualFallbackForm()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">+ Add Product</button>
             </div>
@@ -1940,27 +2004,27 @@
                 <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 flex flex-col justify-between gap-4 ${pr.archived ? 'opacity-60' : ''}">
                   <div>
                     <div class="relative">
-                      <img src="${pr.images[0]}" alt="${pr.title}" class="w-full h-44 object-cover rounded-xl border border-slate-200 dark:border-slate-800"/>
-                      <button onclick="const item=state.products.find(x=>x.id==='${pr.id}'); item.favorite=!item.favorite; saveState(); renderCurrentView()" class="absolute top-2.5 right-2.5 w-8 h-8 rounded-lg bg-black/60 text-white text-sm flex items-center justify-center">
+                      <img src="${escapeAttr(pr.images[0] || '')}" alt="${escapeAttr(pr.title)}" class="w-full h-44 object-cover rounded-xl border border-slate-200 dark:border-slate-800"/>
+                      <button onclick="const item=state.products.find(x=>x.id==='${escapeAttr(pr.id)}'); item.favorite=!item.favorite; saveState(); renderCurrentView()" class="absolute top-2.5 right-2.5 w-8 h-8 rounded-lg bg-black/60 text-white text-sm flex items-center justify-center">
                         ${pr.favorite ? '⭐' : '☆'}
                       </button>
                     </div>
                     <div class="mt-3 flex items-center justify-between text-[11px] text-slate-400">
-                      <span>${pr.brand}</span>
-                      <span class="font-bold text-[#315ECA] dark:text-[#39C6E6]">${pr.discountPrice || pr.price}</span>
+                      <span>${escapeHtml(pr.brand)}</span>
+                      <span class="font-bold text-[#315ECA] dark:text-[#39C6E6]">${escapeHtml(pr.discountPrice || pr.price)}</span>
                     </div>
-                    <h3 class="font-bold text-sm mt-1">${pr.title}</h3>
-                    <p class="text-xs text-slate-500 dark:text-[#94A3B8] line-clamp-2 mt-1">${pr.description}</p>
+                    <h3 class="font-bold text-sm mt-1">${escapeHtml(pr.title)}</h3>
+                    <p class="text-xs text-slate-500 dark:text-[#94A3B8] line-clamp-2 mt-1">${escapeHtml(pr.description)}</p>
                     <div class="flex flex-wrap gap-1.5 mt-3">
-                      ${pr.tags.map(tg => `<span class="px-2 py-0.5 rounded-md text-[10px] bg-slate-100 dark:bg-[#182338]">#${tg}</span>`).join('')}
+                      ${pr.tags.map(tg => `<span class="px-2 py-0.5 rounded-md text-[10px] bg-slate-100 dark:bg-[#182338]">#${escapeHtml(tg)}</span>`).join('')}
                     </div>
                   </div>
 
                   <div class="pt-3 border-t border-slate-200/70 dark:border-slate-800 flex flex-wrap gap-1.5 text-[11px]">
-                    <button onclick="state.selectedProductId='${pr.id}'; navigate('intelligence')" class="flex-1 py-1.5 px-2.5 rounded-lg font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">Intelligence</button>
-                    <button onclick="const copy={...JSON.parse(JSON.stringify(state.products.find(x=>x.id==='${pr.id}'))), id:'prod-'+Date.now(), title:'${pr.title.replace(/'/g, '')} (Copy)'}; state.products.unshift(copy); saveState(); renderCurrentView(); showToast('Product duplicated','info')" class="py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700">Duplicate</button>
-                    <button onclick="const item=state.products.find(x=>x.id==='${pr.id}'); item.archived=!item.archived; saveState(); renderCurrentView()" class="py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700">${pr.archived ? 'Restore' : 'Archive'}</button>
-                    <button onclick="openModal('<div class=\\'space-y-4\\'><h3 class=\\'font-bold text-base\\'>Delete Product?</h3><p class=\\'text-xs text-slate-400\\'>This permanently removes ${pr.title.replace(/'/g, '')} from local storage.</p><div class=\\'flex justify-end gap-2\\'><button onclick=\\'closeModal()\\' class=\\'px-3 py-1.5 rounded-lg text-xs border border-slate-700\\'>Cancel</button><button onclick=\\'state.products=state.products.filter(x=>x.id!==\"${pr.id}\"); saveState(); closeModal(); renderCurrentView(); showToast(\"Deleted\",\"warning\")\\' class=\\'px-3 py-1.5 rounded-lg text-xs bg-rose-600 text-white\\'>Delete</button></div></div>')" class="py-1.5 px-2.5 rounded-lg border border-rose-500/40 text-rose-400">🗑️</button>
+                    <button onclick="selectProductContext('${escapeAttr(pr.id)}'); navigate('intelligence')" class="flex-1 py-1.5 px-2.5 rounded-lg font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">Intelligence</button>
+                    <button onclick="duplicateProductById('${escapeAttr(pr.id)}')" class="py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700">Duplicate</button>
+                    <button onclick="const item=state.products.find(x=>x.id==='${escapeAttr(pr.id)}'); item.archived=!item.archived; saveState(); renderCurrentView()" class="py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700">${pr.archived ? 'Restore' : 'Archive'}</button>
+                    <button onclick="confirmDeleteProduct('${escapeAttr(pr.id)}')" class="py-1.5 px-2.5 rounded-lg border border-rose-500/40 text-rose-400">🗑️</button>
                   </div>
                 </div>
               `).join('')}
@@ -1970,45 +2034,42 @@
         return;
       }
 
-      // 5. AI CONTENT STUDIO (HOOKS, SCRIPTS, VARIATIONS, CAPTIONS, SEO)
       if (p === 'content-studio') {
         const hooksList = state.hooks[product?.id] || state.hooks['prod-1'] || [];
         container.innerHTML = `
           <div class="space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 class="text-xl font-extrabold">${t('pages.content-studio')}</h1>
-                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">10-category Hook Generator, non-destructive Script Variations, Platform Captions & SEO metadata.</p>
+                <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.content-studio'))}</h1>
+                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Hooks, script editor, non-destructive variations, multi-channel captions & SEO metadata.</p>
               </div>
               <button onclick="navigate('storyboard')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">Send to Storyboard →</button>
             </div>
 
-            <!-- 10-Category Hook Generator -->
             <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5">
               <div class="flex items-center justify-between mb-3">
                 <h2 class="font-bold text-sm">1. Hook Generator (10 Strategic Frameworks)</h2>
-                <button onclick="const h={id:'hk-'+Date.now(), category:'Curiosity-based', text:'What happens when you test ${(product?.title || 'this').replace(/'/g, '')} for 7 straight days?', selected:false}; state.hooks['${product?.id}']=state.hooks['${product?.id}']||[]; state.hooks['${product?.id}'].unshift(h); saveState(); renderCurrentView(); showToast('Generated alternative hook','success')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#4F7CFF]/15 text-[#315ECA] dark:text-[#39C6E6]">
+                <button onclick="addCustomHook()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#4F7CFF]/15 text-[#315ECA] dark:text-[#39C6E6]">
                   + Generate Hook
                 </button>
               </div>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
-                ${hooksList.map(h => `
-                  <div onclick="const scr=state.scripts.find(s=>s.id===state.activeScriptId); if(scr){scr.hook='${h.text.replace(/'/g, "\\'")}'; saveState(); renderCurrentView(); showToast('Applied hook to active script','info')}" class="cursor-pointer p-3 rounded-xl border transition ${
+                ${hooksList.map((h, hIdx) => `
+                  <div onclick="applyHookByIndex(${hIdx})" class="cursor-pointer p-3 rounded-xl border transition ${
                     script?.hook === h.text
                       ? 'border-[#4F7CFF] bg-[#4F7CFF]/10'
                       : 'border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-[#182338] hover:border-[#4F7CFF]/50'
                   }">
                     <div class="flex items-center justify-between text-[10px] font-bold uppercase text-[#315ECA] dark:text-[#39C6E6]">
-                      <span>${h.category}</span>
+                      <span>${escapeHtml(h.category)}</span>
                       <span>${script?.hook === h.text ? '✓ Active' : 'Click to Apply'}</span>
                     </div>
-                    <div class="mt-1 font-medium">${h.text}</div>
+                    <div class="mt-1 font-medium">${escapeHtml(h.text)}</div>
                   </div>
                 `).join('')}
               </div>
             </div>
 
-            <!-- Script Generator & Non-Destructive Variations -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div class="lg:col-span-7 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2018,7 +2079,6 @@
                   </select>
                 </div>
 
-                <!-- Non-Destructive Variation Actions -->
                 <div class="flex flex-wrap gap-1.5 text-[11px]">
                   <button onclick="applyScriptVariation('rewrite')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#182338] hover:border-[#4F7CFF] border border-transparent font-medium">↻ Rewrite</button>
                   <button onclick="applyScriptVariation('expand')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#182338] hover:border-[#4F7CFF] border border-transparent font-medium">⤢ Expand</button>
@@ -2029,29 +2089,27 @@
 
                 <div class="space-y-3 text-xs">
                   <div>
-                    <label class="font-semibold block mb-1">Opening Hook (0–3s)</label>
-                    <input value="${script?.hook || ''}" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.hook=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
+                    <label class="font-semibold block mb-1">Opening Hook</label>
+                    <input value="${escapeAttr(script?.hook || '')}" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.hook=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
                   </div>
                   <div>
                     <label class="font-semibold block mb-1">Main Narrative Body</label>
-                    <textarea rows="4" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.body=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2">${script?.body || ''}</textarea>
+                    <textarea rows="4" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.body=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2">${escapeHtml(script?.body || '')}</textarea>
                   </div>
                   <div>
                     <label class="font-semibold block mb-1">Call To Action (CTA)</label>
-                    <input value="${script?.cta || ''}" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.cta=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
+                    <input value="${escapeAttr(script?.cta || '')}" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.cta=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
                   </div>
                 </div>
 
-                <!-- Version History -->
                 <div class="pt-2 border-t border-slate-200/70 dark:border-slate-800">
                   <div class="text-[11px] font-semibold text-slate-400 mb-1.5">Saved Version History (${script?.versions?.length || 1})</div>
                   <div class="flex flex-wrap gap-1.5">
-                    ${(script?.versions || []).map(v => `<span class="px-2.5 py-1 rounded-lg text-[10px] bg-slate-100 dark:bg-[#182338]">${v.label} (${v.timestamp})</span>`).join('')}
+                    ${(script?.versions || []).map(v => `<span class="px-2.5 py-1 rounded-lg text-[10px] bg-slate-100 dark:bg-[#182338]">${escapeHtml(v.label)} (${escapeHtml(v.timestamp)})</span>`).join('')}
                   </div>
                 </div>
               </div>
 
-              <!-- Captions & SEO Generator -->
               <div class="lg:col-span-5 space-y-4">
                 <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3 text-xs">
                   <h2 class="font-bold text-sm">3. Multi-Platform Captions & Hashtags</h2>
@@ -2059,22 +2117,22 @@
                     <div>
                       <div class="flex items-center justify-between mb-1">
                         <span class="font-semibold uppercase text-[10px] text-slate-400">${plat}</span>
-                        <button onclick="copyToClipboard(state.scripts.find(x=>x.id===state.activeScriptId).captions['${plat}'], 'Copied ${plat} copy!')" class="text-[10px] text-[#315ECA] dark:text-[#39C6E6] font-semibold">Copy</button>
+                        <button onclick="copyToClipboard(state.scripts.find(x=>x.id===state.activeScriptId)?.captions?.['${plat}'] || '', 'Copied ${plat.toUpperCase()} copy!')" class="text-[10px] text-[#315ECA] dark:text-[#39C6E6] font-semibold">Copy</button>
                       </div>
-                      <textarea rows="2" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.captions['${plat}']=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-1.5">${script?.captions?.[plat] || ''}</textarea>
+                      <textarea rows="2" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.captions['${plat}']=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-1.5">${escapeHtml(script?.captions?.[plat] || '')}</textarea>
                     </div>
                   `).join('')}
                   <div>
                     <label class="font-semibold block mb-1">Hashtags</label>
-                    <input value="${(script?.hashtags || []).join(' ')}" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.hashtags=this.value.split(/\\s+/).filter(Boolean); saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-1.5"/>
+                    <input value="${escapeAttr((script?.hashtags || []).join(' '))}" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.hashtags=this.value.split(/\\s+/).filter(Boolean); saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-1.5"/>
                   </div>
                 </div>
 
                 <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-2 text-xs">
-                  <h2 class="font-bold text-sm">4. SEO Metadata Generator</h2>
-                  <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>SEO Title:</strong> ${script?.seo?.title || ''}</div>
-                  <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Search Intent:</strong> ${script?.seo?.searchIntent || ''}</div>
-                  <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Keywords:</strong> ${(script?.seo?.keywords || []).join(', ')}</div>
+                  <h2 class="font-bold text-sm">4. SEO Metadata</h2>
+                  <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>SEO Title:</strong> ${escapeHtml(script?.seo?.title || '')}</div>
+                  <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Search Intent:</strong> ${escapeHtml(script?.seo?.searchIntent || '')}</div>
+                  <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Keywords:</strong> ${escapeHtml((script?.seo?.keywords || []).join(', '))}</div>
                 </div>
               </div>
             </div>
@@ -2083,15 +2141,15 @@
         return;
       }
 
-      // 6. STORYBOARD ENGINE
       if (p === 'storyboard') {
         let runningStart = 0;
+        const totalSeconds = state.storyboard.reduce((acc, s) => acc + (Number(s.duration) || 5), 0);
         container.innerHTML = `
           <div class="space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 class="text-xl font-extrabold">${t('pages.storyboard')}</h1>
-                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Scene-by-scene timeline with duration, narration, visual direction, assigned image, transition & music cue.</p>
+                <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.storyboard'))}</h1>
+                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Total storyboard runtime: <strong>${totalSeconds}s</strong> across ${state.storyboard.length} scenes.</p>
               </div>
               <div class="flex gap-2">
                 <button onclick="state.storyboard.push({id:'sc-'+Date.now(), number:state.storyboard.length+1, duration:5, narration:'Highlight key product benefit and CTA.', visual:'Clean product angle with text callout', imageIdx:0, onScreenText:'Key Benefit', transition:'Crossfade', music:'Ambient Beat'}); saveState(); renderCurrentView(); showToast('Added scene','success')" class="px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#182338]">+ Add Scene</button>
@@ -2110,7 +2168,7 @@
                       <div class="flex items-center gap-2">
                         <span class="cursor-grab text-slate-400">⋮⋮</span>
                         <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-[#4F7CFF]/15 text-[#315ECA] dark:text-[#39C6E6]">Scene ${idx + 1}</span>
-                        <span class="text-xs font-mono text-slate-400">${startT}s – ${endT}s (${sc.duration}s)</span>
+                        <span class="text-xs font-mono text-slate-400">${startT}s – ${endT}s (${Number(sc.duration)}s)</span>
                       </div>
                       <div class="flex items-center gap-1.5 text-xs">
                         <button onclick="reorderStoryboard(${idx}, ${Math.max(0, idx - 1)})" class="px-2 py-1 rounded border border-slate-200 dark:border-slate-700" title="Move Up">↑</button>
@@ -2121,7 +2179,7 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-12 gap-4 pt-3 text-xs">
                       <div class="md:col-span-2 flex flex-col items-center gap-2">
-                        <img src="${product?.images?.[sc.imageIdx % Math.max(1, product.images.length)] || ''}" class="w-24 h-24 rounded-xl object-cover border border-slate-200 dark:border-slate-700"/>
+                        <img src="${escapeAttr(product?.images?.[sc.imageIdx % Math.max(1, product.images.length)] || '')}" class="w-24 h-24 rounded-xl object-cover border border-slate-200 dark:border-slate-700"/>
                         <select onchange="state.storyboard[${idx}].imageIdx=Number(this.value); saveState(); renderCurrentView()" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-2 py-1 text-[11px]">
                           ${(product?.images || []).map((_, imIdx) => `<option value="${imIdx}" ${sc.imageIdx === imIdx ? 'selected' : ''}>Asset #${imIdx + 1}</option>`).join('')}
                         </select>
@@ -2130,16 +2188,16 @@
                       <div class="md:col-span-6 space-y-2">
                         <div>
                           <label class="text-[10px] font-semibold uppercase text-slate-400">Narration Voiceover</label>
-                          <textarea rows="2" oninput="state.storyboard[${idx}].narration=this.value; saveState()" class="mt-0.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-1.5">${sc.narration}</textarea>
+                          <textarea rows="2" oninput="state.storyboard[${idx}].narration=this.value; saveState()" class="mt-0.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-1.5">${escapeHtml(sc.narration)}</textarea>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                           <div>
                             <label class="text-[10px] font-semibold uppercase text-slate-400">On-Screen Text</label>
-                            <input value="${sc.onScreenText}" oninput="state.storyboard[${idx}].onScreenText=this.value; saveState()" class="mt-0.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-1.5"/>
+                            <input value="${escapeAttr(sc.onScreenText)}" oninput="state.storyboard[${idx}].onScreenText=this.value; saveState()" class="mt-0.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-1.5"/>
                           </div>
                           <div>
                             <label class="text-[10px] font-semibold uppercase text-slate-400">Visual Direction</label>
-                            <input value="${sc.visual}" oninput="state.storyboard[${idx}].visual=this.value; saveState()" class="mt-0.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-1.5"/>
+                            <input value="${escapeAttr(sc.visual)}" oninput="state.storyboard[${idx}].visual=this.value; saveState()" class="mt-0.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-1.5"/>
                           </div>
                         </div>
                       </div>
@@ -2148,7 +2206,7 @@
                         <div class="grid grid-cols-2 gap-2">
                           <div>
                             <label class="text-[10px] font-semibold uppercase text-slate-400">Duration (sec)</label>
-                            <input type="number" min="2" max="30" value="${sc.duration}" onchange="state.storyboard[${idx}].duration=Number(this.value); saveState(); renderCurrentView()" class="mt-0.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-1.5"/>
+                            <input type="number" min="2" max="30" value="${Number(sc.duration)}" onchange="state.storyboard[${idx}].duration=Math.max(1, Number(this.value)||5); saveState(); renderCurrentView()" class="mt-0.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-1.5"/>
                           </div>
                           <div>
                             <label class="text-[10px] font-semibold uppercase text-slate-400">Transition</label>
@@ -2159,7 +2217,7 @@
                         </div>
                         <div>
                           <label class="text-[10px] font-semibold uppercase text-slate-400">Background Music Instruction</label>
-                          <input value="${sc.music}" oninput="state.storyboard[${idx}].music=this.value; saveState()" class="mt-0.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-1.5"/>
+                          <input value="${escapeAttr(sc.music)}" oninput="state.storyboard[${idx}].music=this.value; saveState()" class="mt-0.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-1.5"/>
                         </div>
                       </div>
                     </div>
@@ -2172,14 +2230,14 @@
         return;
       }
 
-      // 7. VIDEO STUDIO
       if (p === 'video-studio') {
+        const totalSeconds = state.storyboard.reduce((acc, s) => acc + (Number(s.duration) || 5), 0);
         container.innerHTML = `
           <div class="space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 class="text-xl font-extrabold">${t('pages.video-studio')}</h1>
-                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Real-time HTML5 Canvas video compositor with Image-to-Video motion, Slideshow, UGC presenter mode, TTS voice preview & WebM export.</p>
+                <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.video-studio'))}</h1>
+                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Storyboard runtime: <strong>${totalSeconds}s</strong> • Browser WebM export records a 4s clip without mixed TTS audio (full-length audio/video render requires a server worker).</p>
               </div>
               <div class="flex flex-wrap gap-2">
                 <button onclick="previewVoiceoverTTS()" class="px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#182338]">🔊 Preview Voiceover</button>
@@ -2188,17 +2246,15 @@
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <!-- Live Video Canvas Preview -->
               <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 flex flex-col items-center">
                 <div class="w-full flex items-center justify-between mb-3 text-xs">
-                  <span class="font-bold">Live Render Preview (${campaign?.aspectRatio || '9:16'})</span>
-                  <span class="text-slate-400">${campaign?.mediaMode || 'Image-to-Video'}</span>
+                  <span class="font-bold">Live Render Preview (${escapeHtml(campaign?.aspectRatio || '9:16')})</span>
+                  <span class="text-slate-400">${escapeHtml(campaign?.mediaMode || 'Image-to-Video')}</span>
                 </div>
                 <div class="rounded-2xl overflow-hidden border border-slate-800 bg-[#0B1020] shadow-xl flex items-center justify-center max-w-full">
                   <canvas id="studio-video-canvas" class="max-h-[460px] w-auto"></canvas>
                 </div>
 
-                <!-- Playback & Scrubber Controls -->
                 <div class="w-full mt-4 space-y-2">
                   <input id="video-scrubber" type="range" min="0" max="100" value="0" oninput="videoManualProgress=Number(this.value)/100" onchange="setTimeout(()=>videoManualProgress=null, 400)" class="w-full accent-[#4F7CFF]"/>
                   <div class="flex items-center justify-between text-xs">
@@ -2208,7 +2264,6 @@
                 </div>
               </div>
 
-              <!-- Production Settings Panel -->
               <div class="lg:col-span-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-4 text-xs">
                 <h2 class="font-bold text-sm">Production & Rendering Configuration</h2>
 
@@ -2243,21 +2298,15 @@
                 </div>
 
                 <div>
-                  <label class="font-semibold block mb-1">Speaking Speed: ${campaign?.voiceSpeed || 1.0}x</label>
-                  <input type="range" min="0.8" max="1.3" step="0.05" value="${campaign?.voiceSpeed || 1.0}" onchange="const c=state.campaigns.find(x=>x.id===state.activeCampaignId); if(c){c.voiceSpeed=Number(this.value); saveState(); renderCurrentView()}" class="w-full accent-[#4F7CFF]"/>
+                  <label class="font-semibold block mb-1">Speaking Speed: ${Number(campaign?.voiceSpeed || 1.0)}x</label>
+                  <input type="range" min="0.8" max="1.3" step="0.05" value="${Number(campaign?.voiceSpeed || 1.0)}" onchange="const c=state.campaigns.find(x=>x.id===state.activeCampaignId); if(c){c.voiceSpeed=Number(this.value); saveState(); renderCurrentView()}" class="w-full accent-[#4F7CFF]"/>
                 </div>
 
                 ${campaign?.mediaMode === 'UGC-Style' ? `
                   <div class="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-300">
-                    ℹ️ Transparency Notice: AI UGC mode generates presenter-style showcase overlays without claiming a real human physically tested the item.
+                    ℹ️ Transparency Notice: AI UGC mode renders a stylized presenter badge overlay; it does not represent a physical human review.
                   </div>
                 ` : ''}
-
-                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#182338] space-y-1.5">
-                  <div class="font-semibold">Render Engine Pipeline</div>
-                  <div class="text-slate-400">• Client Preview & Export: HTML5 Canvas 2D + MediaRecorder WebM</div>
-                  <div class="text-slate-400">• Server Production Target: FFmpeg / Remotion Worker Adapter</div>
-                </div>
               </div>
             </div>
           </div>
@@ -2266,23 +2315,26 @@
         return;
       }
 
-      // 8. CAROUSEL STUDIO
       if (p === 'carousel-studio') {
         const curSlide = state.carousel[state.selectedSlideIdx] || state.carousel[0];
         container.innerHTML = `
           <div class="space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 class="text-xl font-extrabold">${t('pages.carousel-studio')}</h1>
-                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">6-slide editorial carousel generator (Cover, Problem, Feature, Benefit, Comparison, CTA) with 1080×1350 PNG export.</p>
+                <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.carousel-studio'))}</h1>
+                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">6-slide carousel generator with 1080×1350 PNG export.</p>
               </div>
-              <button onclick="exportCarouselSlidePng(state.selectedSlideIdx)" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">
-                ⬇ Download Slide #${state.selectedSlideIdx + 1} PNG
-              </button>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="exportAllCarouselSlidesPng()" class="px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#182338]">
+                  ⬇ Export All (${state.carousel.length} PNGs)
+                </button>
+                <button onclick="exportCarouselSlidePng(state.selectedSlideIdx)" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">
+                  ⬇ Download Slide #${state.selectedSlideIdx + 1} PNG
+                </button>
+              </div>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <!-- Slide Selector Strip -->
               <div class="lg:col-span-4 space-y-2 text-xs">
                 ${state.carousel.map((sl, i) => `
                   <div onclick="state.selectedSlideIdx=${i}; renderCurrentView()" class="cursor-pointer p-3 rounded-xl border transition flex items-center justify-between gap-2 ${
@@ -2291,41 +2343,39 @@
                       : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827]'
                   }">
                     <div class="min-w-0">
-                      <div class="text-[10px] uppercase text-[#315ECA] dark:text-[#39C6E6]">Slide ${i + 1} • ${sl.type}</div>
-                      <div class="truncate mt-0.5">${sl.headline}</div>
+                      <div class="text-[10px] uppercase text-[#315ECA] dark:text-[#39C6E6]">Slide ${i + 1} • ${escapeHtml(sl.type)}</div>
+                      <div class="truncate mt-0.5">${escapeHtml(sl.headline)}</div>
                     </div>
                     <div class="flex gap-1 shrink-0">
-                      <button onclick="event.stopPropagation(); if(${i}>0){const t=state.carousel[${i}]; state.carousel[${i}]=state.carousel[${i}-1]; state.carousel[${i}-1]=t; state.selectedSlideIdx=${i}-1; saveState(); renderCurrentView()}" class="px-1.5 py-0.5 rounded border border-slate-700">↑</button>
-                      <button onclick="event.stopPropagation(); if(${i}<state.carousel.length-1){const t=state.carousel[${i}]; state.carousel[${i}]=state.carousel[${i}+1]; state.carousel[${i}+1]=t; state.selectedSlideIdx=${i}+1; saveState(); renderCurrentView()}" class="px-1.5 py-0.5 rounded border border-slate-700">↓</button>
+                      <button onclick="event.stopPropagation(); moveCarouselSlide(${i}, ${i - 1})" class="px-1.5 py-0.5 rounded border border-slate-700">↑</button>
+                      <button onclick="event.stopPropagation(); moveCarouselSlide(${i}, ${i + 1})" class="px-1.5 py-0.5 rounded border border-slate-700">↓</button>
                     </div>
                   </div>
                 `).join('')}
               </div>
 
-              <!-- Live Slide Canvas -->
               <div class="lg:col-span-4 flex flex-col items-center justify-center rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
                 <canvas id="carousel-canvas" class="rounded-xl border border-slate-800 max-w-full h-auto shadow-lg"></canvas>
               </div>
 
-              <!-- Slide Editor -->
               <div class="lg:col-span-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3 text-xs">
-                <h2 class="font-bold text-sm">Customize Slide #${state.selectedSlideIdx + 1} (${curSlide?.type})</h2>
+                <h2 class="font-bold text-sm">Customize Slide #${state.selectedSlideIdx + 1} (${escapeHtml(curSlide?.type || '')})</h2>
                 <div>
                   <label class="font-semibold block mb-1">Badge Pill Text</label>
-                  <input value="${curSlide?.badge || ''}" oninput="state.carousel[state.selectedSlideIdx].badge=this.value; saveState(); renderCarouselCanvasPreview()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
+                  <input value="${escapeAttr(curSlide?.badge || '')}" oninput="state.carousel[state.selectedSlideIdx].badge=this.value; saveState(); renderCarouselCanvasPreview()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
                 </div>
                 <div>
                   <label class="font-semibold block mb-1">Headline</label>
-                  <input value="${curSlide?.headline || ''}" oninput="state.carousel[state.selectedSlideIdx].headline=this.value; saveState(); renderCarouselCanvasPreview()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
+                  <input value="${escapeAttr(curSlide?.headline || '')}" oninput="state.carousel[state.selectedSlideIdx].headline=this.value; saveState(); renderCarouselCanvasPreview()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
                 </div>
                 <div>
                   <label class="font-semibold block mb-1">Supporting Copy</label>
-                  <textarea rows="3" oninput="state.carousel[state.selectedSlideIdx].subtext=this.value; saveState(); renderCarouselCanvasPreview()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2">${curSlide?.subtext || ''}</textarea>
+                  <textarea rows="3" oninput="state.carousel[state.selectedSlideIdx].subtext=this.value; saveState(); renderCarouselCanvasPreview()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2">${escapeHtml(curSlide?.subtext || '')}</textarea>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
                     <label class="font-semibold block mb-1">Accent Color</label>
-                    <input type="color" value="${curSlide?.accent || '#4F7CFF'}" oninput="state.carousel[state.selectedSlideIdx].accent=this.value; saveState(); renderCarouselCanvasPreview()" class="w-full h-9 rounded-lg cursor-pointer"/>
+                    <input type="color" value="${escapeAttr(curSlide?.accent || '#4F7CFF')}" oninput="state.carousel[state.selectedSlideIdx].accent=this.value; saveState(); renderCarouselCanvasPreview()" class="w-full h-9 rounded-lg cursor-pointer"/>
                   </div>
                   <div>
                     <label class="font-semibold block mb-1">Product Visual</label>
@@ -2342,7 +2392,6 @@
         return;
       }
 
-      // 9. CONTENT REVIEW & QUALITY CONTROL
       if (p === 'review') {
         const audit = computeQualityAudit(product, script, campaign);
         if (campaign) campaign.qualityScore = audit.score;
@@ -2350,18 +2399,17 @@
           <div class="space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 class="text-xl font-extrabold">${t('pages.review')}</h1>
-                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Split-screen pre-publish inspection, automated 11-point Content Quality Score, and persistent approval controls.</p>
+                <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.review'))}</h1>
+                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Pre-publish inspection, 11-point Content Quality Score, and approval controls.</p>
               </div>
               <div class="flex flex-wrap gap-2 text-xs">
-                <button onclick="if(campaign){campaign.status='approved'; saveState(); renderCurrentView(); showToast('Campaign approved for publishing!','success')}" class="px-4 py-2 rounded-xl font-semibold bg-emerald-600 text-white">✓ Approve</button>
-                <button onclick="if(campaign){campaign.status='rejected'; saveState(); renderCurrentView(); showToast('Marked for revision','warning')}" class="px-3.5 py-2 rounded-xl font-semibold border border-rose-500/40 text-rose-400">Reject</button>
+                <button onclick="setCampaignStatus('approved')" class="px-4 py-2 rounded-xl font-semibold bg-emerald-600 text-white">✓ Approve</button>
+                <button onclick="setCampaignStatus('rejected')" class="px-3.5 py-2 rounded-xl font-semibold border border-rose-500/40 text-rose-400">Reject</button>
                 <button onclick="navigate('publishing')" class="px-4 py-2 rounded-xl font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">Go to Publishing →</button>
               </div>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <!-- LEFT PANEL: Video Preview & Quality Control Audit -->
               <div class="lg:col-span-5 space-y-4">
                 <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 flex flex-col items-center">
                   <canvas id="review-video-canvas" class="rounded-xl border border-slate-800 max-h-[360px] w-auto"></canvas>
@@ -2371,7 +2419,6 @@
                   </div>
                 </div>
 
-                <!-- Automated Quality Control Score -->
                 <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3 text-xs">
                   <div class="flex items-center justify-between">
                     <h2 class="font-bold text-sm">Content Quality Score</h2>
@@ -2379,62 +2426,61 @@
                       audit.score >= 80 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'
                     }">${audit.score} / 100</span>
                   </div>
-                  <p class="text-[11px] text-slate-400">Internal pre-flight audit only; platform moderation rules still apply independently.</p>
+                  <p class="text-[11px] text-slate-400">Internal rule check only; verify platform compliance independently.</p>
                   <div class="space-y-1.5 max-h-60 overflow-y-auto pr-1">
                     ${audit.checks.map(chk => `
                       <div class="p-2 rounded-lg bg-slate-50 dark:bg-[#182338] flex items-center justify-between gap-2">
                         <div>
-                          <div class="font-medium">${chk.name}</div>
-                          <div class="text-[10px] text-slate-400">${chk.note}</div>
+                          <div class="font-medium">${escapeHtml(chk.name)}</div>
+                          <div class="text-[10px] text-slate-400">${escapeHtml(chk.note)}</div>
                         </div>
                         <span class="px-2 py-0.5 rounded text-[10px] font-bold ${
                           chk.status === 'Pass' ? 'bg-emerald-500/15 text-emerald-400' : chk.status === 'Fail' ? 'bg-rose-500/15 text-rose-400' : 'bg-amber-500/15 text-amber-400'
-                        }">${chk.status}</span>
+                        }">${escapeHtml(chk.status)}</span>
                       </div>
                     `).join('')}
                   </div>
                 </div>
               </div>
 
-              <!-- RIGHT PANEL: Product Summary & Editable Copy -->
               <div class="lg:col-span-7 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-4 text-xs">
                 <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#182338] flex items-center justify-between gap-3">
                   <div>
                     <div class="text-[10px] uppercase text-slate-400">Product Summary</div>
-                    <div class="font-bold text-sm mt-0.5">${product?.title || ''} • <span class="text-[#315ECA] dark:text-[#39C6E6]">${product?.discountPrice || product?.price || ''}</span></div>
+                    <div class="font-bold text-sm mt-0.5">${escapeHtml(product?.title || '')} • <span class="text-[#315ECA] dark:text-[#39C6E6]">${escapeHtml(product?.discountPrice || product?.price || '')}</span></div>
                   </div>
-                  <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase bg-[#4F7CFF]/15 text-[#315ECA] dark:text-[#39C6E6]">${campaign?.status?.replace(/_/g, ' ') || 'ready'}</span>
+                  <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase bg-[#4F7CFF]/15 text-[#315ECA] dark:text-[#39C6E6]">${escapeHtml(String(campaign?.status || 'ready').replace(/_/g, ' '))}</span>
                 </div>
 
                 <div>
                   <label class="font-semibold block mb-1">Hook</label>
-                  <input value="${script?.hook || ''}" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.hook=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
+                  <input value="${escapeAttr(script?.hook || '')}" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.hook=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
                 </div>
 
                 <div>
                   <label class="font-semibold block mb-1">Full Narration Script</label>
-                  <textarea rows="4" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.body=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2">${script?.body || ''}</textarea>
+                  <textarea rows="4" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.body=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2">${escapeHtml(script?.body || '')}</textarea>
                 </div>
 
                 <div>
                   <label class="font-semibold block mb-1">Primary Social Caption</label>
-                  <textarea rows="3" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.captions.instagram=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2">${script?.captions?.instagram || ''}</textarea>
+                  <textarea rows="3" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.captions.instagram=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2">${escapeHtml(script?.captions?.instagram || '')}</textarea>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label class="font-semibold block mb-1">Hashtags</label>
-                    <input value="${(script?.hashtags || []).join(' ')}" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.hashtags=this.value.split(/\\s+/).filter(Boolean); saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
+                    <input value="${escapeAttr((script?.hashtags || []).join(' '))}" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.hashtags=this.value.split(/\\s+/).filter(Boolean); saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
                   </div>
                   <div>
                     <label class="font-semibold block mb-1">Call To Action (CTA)</label>
-                    <input value="${script?.cta || ''}" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.cta=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
+                    <input value="${escapeAttr(script?.cta || '')}" oninput="const s=state.scripts.find(x=>x.id===state.activeScriptId); if(s){s.cta=this.value; saveState()}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
                   </div>
                 </div>
 
                 <div class="pt-2 flex flex-wrap gap-2">
                   <button onclick="saveState(); renderCurrentView(); showToast('All review edits saved persistently','success')" class="px-4 py-2 rounded-xl font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">Save Changes</button>
-                  <button onclick="const dup={...JSON.parse(JSON.stringify(campaign)), id:'cmp-'+Date.now(), name:campaign.name+' (Copy)'}; state.campaigns.unshift(dup); saveState(); showToast('Campaign duplicated','info')" class="px-3.5 py-2 rounded-xl font-semibold border border-slate-200 dark:border-slate-700">Duplicate Campaign</button>
+                  <button onclick="duplicateActiveCampaign()" class="px-3.5 py-2 rounded-xl font-semibold border border-slate-200 dark:border-slate-700">Duplicate Campaign</button>
                 </div>
               </div>
             </div>
@@ -2444,9 +2490,8 @@
         return;
       }
 
-      // 10. CONTENT CALENDAR
       if (p === 'calendar') {
-        const days = ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15'];
+        const days = getDynamicWeekDates();
         const filteredPosts = state.scheduledPosts.filter(sp =>
           (state.calendarFilterPlatform === 'all' || sp.platform === state.calendarFilterPlatform) &&
           (state.calendarFilterStatus === 'all' || sp.status === state.calendarFilterStatus)
@@ -2455,12 +2500,12 @@
           <div class="space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 class="text-xl font-extrabold">${t('pages.calendar')}</h1>
-                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Timezone: <strong>${state.settings.timezone}</strong> (stored in UTC). Drag & drop cards across dates to reschedule.</p>
+                <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.calendar'))}</h1>
+                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Timezone: <strong>${escapeHtml(state.settings.timezone)}</strong> • Schedule records only (background auto-publisher requires a server worker).</p>
               </div>
               <div class="flex flex-wrap items-center gap-2 text-xs">
                 <div class="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-                  ${['daily', 'weekly', 'monthly'].map(v => `
+                  ${['daily', 'weekly'].map(v => `
                     <button onclick="state.calendarView='${v}'; saveState(); renderCurrentView()" class="px-3 py-1.5 capitalize ${state.calendarView === v ? 'bg-[#315ECA] dark:bg-[#4F7CFF] text-white font-semibold' : 'bg-white dark:bg-[#182338]'}">${v}</button>
                   `).join('')}
                 </div>
@@ -2476,20 +2521,20 @@
               ${(state.calendarView === 'daily' ? days.slice(0, 1) : days).map(dayStr => {
                 const dayPosts = filteredPosts.filter(sp => sp.date === dayStr);
                 return `
-                  <div ondragover="event.preventDefault(); this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="this.classList.remove('drag-over'); reschedulePost(window._dragPostId, '${dayStr}')" class="min-h-[220px] rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-3 flex flex-col gap-2">
+                  <div ondragover="event.preventDefault(); this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="this.classList.remove('drag-over'); reschedulePost(window._dragPostId, '${escapeAttr(dayStr)}')" class="min-h-[220px] rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-3 flex flex-col gap-2">
                     <div class="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-800">
-                      <span class="text-xs font-bold">${dayStr.slice(5)}</span>
+                      <span class="text-xs font-bold">${escapeHtml(dayStr.slice(5))}</span>
                       <span class="text-[10px] text-slate-400">${dayPosts.length} items</span>
                     </div>
                     <div class="space-y-2 flex-1">
                       ${dayPosts.map(sp => `
-                        <div draggable="true" ondragstart="window._dragPostId='${sp.id}'" class="cursor-grab p-2.5 rounded-xl border border-slate-200/70 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] text-[11px] space-y-1">
+                        <div draggable="true" ondragstart="window._dragPostId='${escapeAttr(sp.id)}'" class="cursor-grab p-2.5 rounded-xl border border-slate-200/70 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] text-[11px] space-y-1">
                           <div class="flex items-center justify-between">
-                            <span class="uppercase font-bold text-[9px] text-[#315ECA] dark:text-[#39C6E6]">${sp.platform}</span>
-                            <button onclick="state.scheduledPosts=state.scheduledPosts.filter(x=>x.id!=='${sp.id}'); saveState(); renderCurrentView()" class="text-rose-400 text-[10px]">✕</button>
+                            <span class="uppercase font-bold text-[9px] text-[#315ECA] dark:text-[#39C6E6]">${escapeHtml(sp.platform)}</span>
+                            <button onclick="deleteScheduledPost('${escapeAttr(sp.id)}')" class="text-rose-400 text-[10px]">✕</button>
                           </div>
-                          <div class="font-semibold leading-snug">${sp.title}</div>
-                          <div class="text-[10px] text-slate-400">${sp.utcTime} UTC</div>
+                          <div class="font-semibold leading-snug">${escapeHtml(sp.title)}</div>
+                          <div class="text-[10px] text-slate-400">${escapeHtml(sp.utcTime)} UTC</div>
                         </div>
                       `).join('')}
                     </div>
@@ -2502,14 +2547,13 @@
         return;
       }
 
-      // 11. PUBLISHING CENTER
       if (p === 'publishing') {
         const platforms = ['youtube', 'instagram', 'tiktok', 'facebook', 'x'];
         container.innerHTML = `
           <div class="space-y-6">
             <div>
-              <h1 class="text-xl font-extrabold">${t('pages.publishing')}</h1>
-              <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Independent per-platform publishing adapters supporting Direct Publishing (when OAuth configured), Draft / User Handoff, and Manual Export Packs.</p>
+              <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.publishing'))}</h1>
+              <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Per-channel handoff & export center. Direct API publishing requires server-side OAuth tokens & platform API adapters.</p>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -2522,9 +2566,9 @@
                         <span class="font-bold text-sm uppercase">${pl}</span>
                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
                           acc.connected ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'
-                        }">${acc.connected ? 'OAuth Active' : 'Credentials Not Configured'}</span>
+                        }">${acc.connected ? 'OAuth Active' : 'Not Connected'}</span>
                       </div>
-                      <p class="text-slate-500 dark:text-[#94A3B8]">${acc.statusNote}</p>
+                      <p class="text-slate-500 dark:text-[#94A3B8]">${escapeHtml(acc.statusNote)}</p>
                       <div>
                         <label class="text-[10px] uppercase font-semibold text-slate-400 block mb-1">Publishing Mode</label>
                         <select onchange="state.socialAccounts['${pl}'].mode=this.value; saveState(); renderCurrentView()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-1.5">
@@ -2535,28 +2579,27 @@
 
                     <div class="flex gap-2">
                       <button onclick="executePlatformPublish('${pl}')" class="flex-1 py-2 rounded-xl font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">
-                        ${acc.connected && acc.mode === 'Direct Publishing' ? 'Publish Now' : 'Prepare Export / Handoff'}
+                        Prepare Handoff / Log
                       </button>
-                      <button onclick="copyToClipboard(state.scripts.find(x=>x.id===state.activeScriptId)?.captions?.['${pl}'] || '', 'Copied ${pl.toUpperCase()} caption & hashtags!')" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">Copy Text</button>
+                      <button onclick="copyToClipboard(state.scripts.find(x=>x.id===state.activeScriptId)?.captions?.['${pl}'] || '', 'Copied ${pl.toUpperCase()} caption!')" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">Copy Text</button>
                     </div>
                   </div>
                 `;
               }).join('')}
             </div>
 
-            <!-- Independent Platform Execution Log -->
             <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 text-xs">
-              <h2 class="font-bold text-sm mb-3">Independent Channel Execution Results</h2>
+              <h2 class="font-bold text-sm mb-3">Channel Handoff & Activity Log</h2>
               <div class="space-y-2">
                 ${state.publishLogs.map(lg => `
                   <div class="p-3 rounded-xl bg-slate-50 dark:bg-[#182338] flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span class="font-bold uppercase text-[#315ECA] dark:text-[#39C6E6]">${lg.platform}</span> • <span class="font-semibold">${lg.campaign}</span>
-                      <div class="text-slate-400 mt-0.5">${lg.detail}</div>
+                      <span class="font-bold uppercase text-[#315ECA] dark:text-[#39C6E6]">${escapeHtml(lg.platform)}</span> • <span class="font-semibold">${escapeHtml(lg.campaign)}</span>
+                      <div class="text-slate-400 mt-0.5">${escapeHtml(lg.detail)}</div>
                     </div>
                     <div class="text-right">
-                      <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400">${lg.status}</span>
-                      <div class="text-[10px] text-slate-400 mt-1">${lg.timestamp}</div>
+                      <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400">${escapeHtml(lg.status)}</span>
+                      <div class="text-[10px] text-slate-400 mt-1">${escapeHtml(lg.timestamp)}</div>
                     </div>
                   </div>
                 `).join('')}
@@ -2567,14 +2610,13 @@
         return;
       }
 
-      // 12. SOCIAL ACCOUNTS
       if (p === 'accounts') {
         const platforms = ['youtube', 'instagram', 'tiktok', 'facebook', 'x'];
         container.innerHTML = `
           <div class="space-y-6">
             <div>
-              <h1 class="text-xl font-extrabold">${t('pages.accounts')}</h1>
-              <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Manage OAuth 2.0 connections, scopes, token refresh status, and developer app configuration requirements.</p>
+              <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.accounts'))}</h1>
+              <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">OAuth adapter status & required server configuration for each platform.</p>
             </div>
             <div class="space-y-3">
               ${platforms.map(pl => {
@@ -2584,15 +2626,15 @@
                     <div class="space-y-1">
                       <div class="flex items-center gap-2">
                         <span class="font-bold text-sm uppercase">${pl}</span>
-                        <span class="text-slate-400">(${acc.name})</span>
+                        <span class="text-slate-400">(${escapeHtml(acc.name)})</span>
                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${acc.connected ? 'bg-emerald-500/15 text-emerald-400' : 'bg-slate-500/15 text-slate-400'}">${acc.connected ? 'Connected' : 'Not Connected'}</span>
                       </div>
-                      <div class="text-slate-400">Required Scopes: <code class="text-[11px]">${acc.scopes}</code></div>
-                      <div class="text-amber-400/90">${acc.statusNote}</div>
+                      <div class="text-slate-400">Required Scopes: <code class="text-[11px]">${escapeHtml(acc.scopes)}</code></div>
+                      <div class="text-amber-400/90">${escapeHtml(acc.statusNote)}</div>
                     </div>
                     <div class="flex gap-2 shrink-0">
                       <button onclick="openOAuthSetupModal('${pl}')" class="px-4 py-2 rounded-xl font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">
-                        ${acc.connected ? 'Manage Token' : 'Configure OAuth Adapter'}
+                        Configure OAuth Adapter
                       </button>
                     </div>
                   </div>
@@ -2604,24 +2646,23 @@
         return;
       }
 
-      // 13. ANALYTICS (HONEST REPORTING — ZERO FAKE METRICS)
       if (p === 'analytics') {
         const connectedChannels = Object.values(state.socialAccounts).filter(a => a.connected).length;
         container.innerHTML = `
           <div class="space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 class="text-xl font-extrabold">${t('pages.analytics')}</h1>
-                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Verified workspace publishing telemetry. External platform metrics display "Not Connected / Unavailable" until live OAuth tokens are linked.</p>
+                <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.analytics'))}</h1>
+                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">External platform views, clicks, and affiliate revenue require connected APIs & tracking.</p>
               </div>
               <button onclick="exportAnalyticsReport()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">⬇ Export CSV Report</button>
             </div>
 
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
-                <div class="text-xs text-slate-400">Total Published / Handoffs</div>
+                <div class="text-xs text-slate-400">Logged Handoffs</div>
                 <div class="text-2xl font-extrabold mt-1">${state.publishLogs.length}</div>
-                <div class="text-[11px] text-emerald-400 mt-1">100% local log accuracy</div>
+                <div class="text-[11px] text-emerald-400 mt-1">Local workspace log</div>
               </div>
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
                 <div class="text-xs text-slate-400">Total Views & Reach</div>
@@ -2629,19 +2670,19 @@
                 <div class="text-[11px] text-slate-500 mt-1">Requires platform read API</div>
               </div>
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
-                <div class="text-xs text-slate-400">Engagement (Likes / Shares)</div>
-                <div class="text-lg font-bold mt-1.5 text-slate-400">${connectedChannels > 0 ? 'Awaiting Sync' : 'Unavailable via API'}</div>
-                <div class="text-[11px] text-slate-500 mt-1">No simulated numbers shown</div>
+                <div class="text-xs text-slate-400">Clicks & Conversions</div>
+                <div class="text-lg font-bold mt-1.5 text-slate-400">Unavailable</div>
+                <div class="text-[11px] text-slate-500 mt-1">No link tracker configured</div>
               </div>
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
                 <div class="text-xs text-slate-400">Avg. Content Quality Score</div>
-                <div class="text-2xl font-extrabold mt-1">${campaign?.qualityScore || 90}%</div>
-                <div class="text-[11px] text-[#39C6E6] mt-1">Internal QC benchmark</div>
+                <div class="text-2xl font-extrabold mt-1">${Number(campaign?.qualityScore || 90)}%</div>
+                <div class="text-[11px] text-[#39C6E6] mt-1">Pre-publish rule score</div>
               </div>
             </div>
 
             <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 text-xs">
-              <h2 class="font-bold text-sm mb-3">Channel Readiness & Telemetry Status</h2>
+              <h2 class="font-bold text-sm mb-3">Channel Telemetry Readiness</h2>
               <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                   <thead>
@@ -2675,30 +2716,33 @@
         return;
       }
 
-      // 14. CAMPAIGN LIBRARY
       if (p === 'campaigns') {
+        const filteredCampaigns = state.campaigns.filter(c => {
+          const pr = state.products.find(x => x.id === c.productId);
+          return !state.searchQuery || c.name.toLowerCase().includes(state.searchQuery) || (pr?.title || '').toLowerCase().includes(state.searchQuery);
+        });
         container.innerHTML = `
           <div class="space-y-6">
             <div class="flex items-center justify-between">
               <div>
-                <h1 class="text-xl font-extrabold">${t('pages.campaigns')}</h1>
-                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Archive of all multi-channel campaigns, quality scores, and creative configurations.</p>
+                <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.campaigns'))}</h1>
+                <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">All campaigns saved in this workspace.</p>
               </div>
               <button onclick="navigate('create')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">+ New Campaign</button>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              ${state.campaigns.map(c => {
+              ${filteredCampaigns.map(c => {
                 const pr = state.products.find(x => x.id === c.productId);
                 return `
                   <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
                     <div class="flex items-center justify-between">
-                      <span class="font-bold text-sm">${c.name}</span>
-                      <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-[#4F7CFF]/15 text-[#315ECA] dark:text-[#39C6E6]">${c.status.replace(/_/g, ' ')}</span>
+                      <span class="font-bold text-sm">${escapeHtml(c.name)}</span>
+                      <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-[#4F7CFF]/15 text-[#315ECA] dark:text-[#39C6E6]">${escapeHtml(String(c.status).replace(/_/g, ' '))}</span>
                     </div>
-                    <div class="text-slate-400">Product: <strong>${pr?.title || 'Product'}</strong> • Format: ${c.aspectRatio} • Mode: ${c.mediaMode}</div>
+                    <div class="text-slate-400">Product: <strong>${escapeHtml(pr?.title || 'Product')}</strong> • Format: ${escapeHtml(c.aspectRatio)} • Mode: ${escapeHtml(c.mediaMode)}</div>
                     <div class="flex gap-2 pt-2">
-                      <button onclick="state.activeCampaignId='${c.id}'; state.selectedProductId='${c.productId}'; navigate('review')" class="px-3.5 py-1.5 rounded-lg font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">Review & Edit</button>
-                      <button onclick="state.activeCampaignId='${c.id}'; state.selectedProductId='${c.productId}'; navigate('video-studio')" class="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">Video Studio</button>
+                      <button onclick="state.activeCampaignId='${escapeAttr(c.id)}'; selectProductContext('${escapeAttr(c.productId)}'); navigate('review')" class="px-3.5 py-1.5 rounded-lg font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">Review & Edit</button>
+                      <button onclick="state.activeCampaignId='${escapeAttr(c.id)}'; selectProductContext('${escapeAttr(c.productId)}'); navigate('video-studio')" class="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">Video Studio</button>
                     </div>
                   </div>
                 `;
@@ -2709,31 +2753,30 @@
         return;
       }
 
-      // 15. TEMPLATES
       if (p === 'templates') {
         const templates = [
-          { name: 'Problem → Solution Viral Short (30s)', ratio: '9:16', mode: 'Image-to-Video', angle: 'Pain Point Resolution', desc: 'Opens with an immediate daily frustration hook, introduces product specs at 4s, closes with price-anchored CTA.' },
-          { name: '6-Slide Educational Breakdown Carousel', ratio: '4:5', mode: 'Slideshow Video', angle: 'Feature-to-Benefit Matrix', desc: 'Structured swipe deck comparing outdated alternatives against verified product features.' },
-          { name: 'Price-Drop Direct Response Promo (15s)', ratio: '9:16', mode: 'Image-to-Video', angle: 'Promotional Discount Value', desc: 'Fast-paced 15-second cut spotlighting discount savings and clear call-to-action.' },
-          { name: 'Creator UGC Honest Walkthrough (45s)', ratio: '9:16', mode: 'UGC-Style', angle: 'Transparent Product Showcase', desc: 'Conversational presenter overlay paired with close-up product specification cards.' }
+          { name: 'Problem → Solution Viral Short (30s)', ratio: '9:16', mode: 'Image-to-Video', desc: 'Opens with a daily problem hook, highlights product specs, and closes with a clear CTA.' },
+          { name: '6-Slide Educational Breakdown Carousel', ratio: '4:5', mode: 'Slideshow Video', desc: 'Structured swipe deck comparing alternatives against verified product features.' },
+          { name: 'Price-Drop Direct Response Promo (15s)', ratio: '9:16', mode: 'Image-to-Video', desc: 'Short cut spotlighting price value and call-to-action.' },
+          { name: 'Creator UGC Honest Walkthrough (45s)', ratio: '9:16', mode: 'UGC-Style', desc: 'Presenter overlay paired with product specification cards.' }
         ];
         container.innerHTML = `
           <div class="space-y-6">
             <div>
-              <h1 class="text-xl font-extrabold">${t('pages.templates')}</h1>
-              <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Pre-built campaign blueprints that configure aspect ratio, production mode, and angle automatically.</p>
+              <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.templates'))}</h1>
+              <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Apply aspect ratio and production mode presets to the active campaign.</p>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              ${templates.map(tpl => `
+              ${templates.map((tpl, idx) => `
                 <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 flex flex-col justify-between gap-4">
                   <div>
                     <div class="flex items-center gap-2 text-[10px] font-bold uppercase text-[#315ECA] dark:text-[#39C6E6]">
-                      <span>${tpl.ratio}</span> • <span>${tpl.mode}</span>
+                      <span>${escapeHtml(tpl.ratio)}</span> • <span>${escapeHtml(tpl.mode)}</span>
                     </div>
-                    <h3 class="font-bold text-base mt-1">${tpl.name}</h3>
-                    <p class="text-slate-500 dark:text-[#94A3B8] mt-1.5">${tpl.desc}</p>
+                    <h3 class="font-bold text-base mt-1">${escapeHtml(tpl.name)}</h3>
+                    <p class="text-slate-500 dark:text-[#94A3B8] mt-1.5">${escapeHtml(tpl.desc)}</p>
                   </div>
-                  <button onclick="if(campaign){campaign.aspectRatio='${tpl.ratio}'; campaign.mediaMode='${tpl.mode}'; saveState(); navigate('video-studio'); showToast('Applied template: ${tpl.name}','success')}" class="w-full py-2 rounded-xl font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">
+                  <button onclick="applyTemplatePreset(${idx})" class="w-full py-2 rounded-xl font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">
                     Apply Template to Active Campaign
                   </button>
                 </div>
@@ -2744,37 +2787,36 @@
         return;
       }
 
-      // 16. SUBSCRIPTION & USAGE
       if (p === 'subscription') {
         const tiers = [
-          { id: 'FREE', price: '$0/mo', credits: '100 credits/mo', perks: ['3 product intelligence profiles', 'Watermarked preview exports', 'Manual export packs'] },
-          { id: 'STARTER', price: '$29/mo', credits: '500 credits/mo', perks: ['25 product profiles', 'HD 1080p video & carousel exports', 'Full Hook & Script Studio'] },
-          { id: 'PRO', price: '$79/mo', credits: '1,000 credits/mo', perks: ['Unlimited product profiles', 'Multi-channel publishing adapters', 'Priority render queue'] },
-          { id: 'AGENCY', price: '$199/mo', credits: '5,000 credits/mo', perks: ['Multiple client workspaces', 'Role-based team access', 'Dedicated API & webhook pipelines'] }
+          { id: 'FREE', price: '$0/mo', credits: '100 credits/mo', perks: ['3 product profiles', 'Preview exports', 'Manual export packs'] },
+          { id: 'STARTER', price: '$29/mo', credits: '500 credits/mo', perks: ['25 product profiles', 'Video & carousel exports', 'Hook & Script Studio'] },
+          { id: 'PRO', price: '$79/mo', credits: '1,000 credits/mo', perks: ['Unlimited product profiles', 'Channel handoff tools', 'Priority queue'] },
+          { id: 'AGENCY', price: '$199/mo', credits: '5,000 credits/mo', perks: ['Multiple workspaces', 'Team roles', 'API & webhook pipelines'] }
         ];
         container.innerHTML = `
           <div class="space-y-6">
             <div>
-              <h1 class="text-xl font-extrabold">${t('pages.subscription')}</h1>
-              <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Credit-based metering across AI tokens, TTS characters, video render minutes, and asset storage. Live payment checkout remains inactive until Stripe/billing provider keys are configured.</p>
+              <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.subscription'))}</h1>
+              <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Local usage counters & plan preview (billing gateway integration requires backend setup).</p>
             </div>
 
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
-                <div class="text-slate-400">AI Tokens Consumed</div>
-                <div class="text-xl font-extrabold mt-1">${state.credits.aiTokens.toLocaleString()}</div>
+                <div class="text-slate-400">AI Tokens Logged</div>
+                <div class="text-xl font-extrabold mt-1">${Number(state.credits.aiTokens).toLocaleString()}</div>
               </div>
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
-                <div class="text-slate-400">TTS Speech Seconds</div>
-                <div class="text-xl font-extrabold mt-1">${state.credits.ttsSeconds}s</div>
+                <div class="text-slate-400">TTS Seconds Logged</div>
+                <div class="text-xl font-extrabold mt-1">${Number(state.credits.ttsSeconds)}s</div>
               </div>
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
-                <div class="text-slate-400">Video Render Minutes</div>
-                <div class="text-xl font-extrabold mt-1">${state.credits.renderMinutes} min</div>
+                <div class="text-slate-400">Render Minutes Logged</div>
+                <div class="text-xl font-extrabold mt-1">${Number(state.credits.renderMinutes)} min</div>
               </div>
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4">
-                <div class="text-slate-400">Media Storage Used</div>
-                <div class="text-xl font-extrabold mt-1">${state.credits.storageMb} MB</div>
+                <div class="text-slate-400">Media Storage Logged</div>
+                <div class="text-xl font-extrabold mt-1">${Number(state.credits.storageMb)} MB</div>
               </div>
             </div>
 
@@ -2791,10 +2833,10 @@
                     <div class="text-2xl font-extrabold mt-2">${tr.price}</div>
                     <div class="text-[#315ECA] dark:text-[#39C6E6] font-semibold mt-0.5">${tr.credits}</div>
                     <ul class="mt-3 space-y-1.5 text-slate-500 dark:text-[#94A3B8]">
-                      ${tr.perks.map(pk => `<li>✓ ${pk}</li>`).join('')}
+                      ${tr.perks.map(pk => `<li>✓ ${escapeHtml(pk)}</li>`).join('')}
                     </ul>
                   </div>
-                  <button onclick="state.plan='${tr.id}'; saveState(); renderCurrentView(); showToast('Simulated plan switch to ${tr.id} (Billing provider adapter standby)','info')" class="w-full py-2 rounded-xl font-semibold border border-slate-200 dark:border-slate-700 hover:border-[#4F7CFF]">
+                  <button onclick="state.plan='${tr.id}'; saveState(); renderCurrentView(); showToast('Updated local plan preview to ${tr.id}','info')" class="w-full py-2 rounded-xl font-semibold border border-slate-200 dark:border-slate-700 hover:border-[#4F7CFF]">
                     ${state.plan === tr.id ? 'Active Tier' : 'Select Tier'}
                   </button>
                 </div>
@@ -2805,20 +2847,24 @@
         return;
       }
 
-      // 17. SETTINGS
       if (p === 'settings') {
         container.innerHTML = `
           <div class="space-y-6 max-w-3xl">
             <div>
-              <h1 class="text-xl font-extrabold">${t('pages.settings')}</h1>
-              <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Configure optional runtime AI API keys, CORS extraction proxy, timezone, and local workspace backup.</p>
+              <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.settings'))}</h1>
+              <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Configure optional client-side AI key (for local testing only), proxy URL, language, timezone & JSON backup.</p>
             </div>
 
             <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4 text-xs">
               <div>
-                <label class="font-semibold block mb-1">Optional Google Gemini API Key (Client Session Only)</label>
-                <input type="password" value="${state.settings.geminiApiKey || ''}" placeholder="AIzaSy... (leave blank to use built-in deterministic AI synthesis)" oninput="state.settings.geminiApiKey=this.value; saveState()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3.5 py-2.5"/>
-                <p class="text-[11px] text-slate-400 mt-1">Stored only in your browser localStorage. In production deployment, route AI requests through server Edge Functions.</p>
+                <label class="font-semibold block mb-1">Optional Google Gemini API Key (Browser Local Testing Only)</label>
+                <input type="password" value="${escapeAttr(state.settings.geminiApiKey || '')}" placeholder="AIzaSy... (leave blank to use local template synthesis)" oninput="state.settings.geminiApiKey=this.value; saveState()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3.5 py-2.5"/>
+                <p class="text-[11px] text-amber-400/90 mt-1">Security note: Browser localStorage is not a secret vault. Move API keys to a server proxy for production.</p>
+              </div>
+
+              <div>
+                <label class="font-semibold block mb-1">Optional CORS Proxy Prefix (for Fetch Testing)</label>
+                <input type="text" value="${escapeAttr(state.settings.corsProxyUrl || '')}" placeholder="https://your-proxy.example.com/?url=" oninput="state.settings.corsProxyUrl=this.value; saveState()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3.5 py-2.5"/>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -2840,6 +2886,9 @@
               <div class="pt-3 border-t border-slate-200/70 dark:border-slate-800 flex flex-wrap gap-2">
                 <button onclick="saveState(); showToast('Settings saved','success')" class="px-4 py-2 rounded-xl font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">Save Settings</button>
                 <button onclick="exportWorkspaceJson()" class="px-4 py-2 rounded-xl font-semibold border border-slate-200 dark:border-slate-700">Export Workspace JSON</button>
+                <label class="px-4 py-2 rounded-xl font-semibold border border-slate-200 dark:border-slate-700 cursor-pointer">
+                  Import JSON <input type="file" accept=".json" onchange="importWorkspaceJson(event)" class="hidden"/>
+                </label>
                 <button onclick="resetDemoData()" class="px-4 py-2 rounded-xl font-semibold border border-rose-500/40 text-rose-400">Reset Default Data</button>
               </div>
             </div>
@@ -2848,69 +2897,67 @@
         return;
       }
 
-      // 18A. USER PROFILE
       if (p === 'profile') {
         container.innerHTML = `
           <div class="space-y-6 max-w-2xl">
-            <h1 class="text-xl font-extrabold">${t('pages.profile')}</h1>
+            <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.profile'))}</h1>
             <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4 text-xs">
               <div class="flex items-center gap-4">
                 <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#4F7CFF] to-[#39C6E6] text-white font-display font-extrabold text-lg flex items-center justify-center">AM</div>
                 <div>
-                  <div class="font-bold text-base">${state.profile.name}</div>
-                  <div class="text-slate-400">${state.profile.email} • ${state.profile.role}</div>
+                  <div class="font-bold text-base">${escapeHtml(state.profile.name)}</div>
+                  <div class="text-slate-400">${escapeHtml(state.profile.email)} • ${escapeHtml(state.profile.role)}</div>
                 </div>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label class="font-semibold block mb-1">Full Name</label>
-                  <input value="${state.profile.name}" oninput="state.profile.name=this.value; saveState()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
+                  <input value="${escapeAttr(state.profile.name)}" oninput="state.profile.name=this.value; saveState()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
                 </div>
                 <div>
                   <label class="font-semibold block mb-1">Organization</label>
-                  <input value="${state.profile.company}" oninput="state.profile.company=this.value; saveState()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
+                  <input value="${escapeAttr(state.profile.company)}" oninput="state.profile.company=this.value; saveState()" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
                 </div>
               </div>
-              <button onclick="saveState(); showToast('Profile updated','success')" class="px-4 py-2 rounded-xl font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">Update Profile</button>
+              <button onclick="saveState(); renderCurrentView(); showToast('Profile updated','success')" class="px-4 py-2 rounded-xl font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white">Update Profile</button>
             </div>
           </div>
         `;
         return;
       }
 
-      // 18B. ADMIN DASHBOARD
       if (p === 'admin') {
         container.innerHTML = `
           <div class="space-y-6">
             <div>
-              <h1 class="text-xl font-extrabold">${t('pages.admin')}</h1>
-              <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Workspace RBAC members, security audit logs, and system health diagnostics.</p>
+              <h1 class="text-xl font-extrabold">${escapeHtml(t('pages.admin'))}</h1>
+              <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Local workspace team list & pipeline audit log.</p>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
-                <h2 class="font-bold text-sm">Workspace Members & Permissions</h2>
+                <h2 class="font-bold text-sm">Workspace Members</h2>
                 ${state.teamMembers.map(m => `
                   <div class="p-3 rounded-xl bg-slate-50 dark:bg-[#182338] flex items-center justify-between">
                     <div>
-                      <div class="font-semibold">${m.name}</div>
-                      <div class="text-slate-400">${m.email}</div>
+                      <div class="font-semibold">${escapeHtml(m.name)}</div>
+                      <div class="text-slate-400">${escapeHtml(m.email)}</div>
                     </div>
-                    <span class="px-2.5 py-1 rounded-lg font-semibold bg-[#4F7CFF]/15 text-[#315ECA] dark:text-[#39C6E6]">${m.role}</span>
+                    <span class="px-2.5 py-1 rounded-lg font-semibold bg-[#4F7CFF]/15 text-[#315ECA] dark:text-[#39C6E6]">${escapeHtml(m.role)}</span>
                   </div>
                 `).join('')}
               </div>
 
               <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
-                <h2 class="font-bold text-sm">Security & Pipeline Audit Trail</h2>
+                <h2 class="font-bold text-sm">Pipeline Audit Trail</h2>
                 <div class="space-y-2 max-h-64 overflow-y-auto">
                   ${state.auditLogs.map(al => `
                     <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#182338] flex items-center justify-between gap-2">
                       <div>
-                        <span class="font-bold text-[#315ECA] dark:text-[#39C6E6]">${al.action}</span>
-                        <div class="text-slate-400">${al.actor} → ${al.target}</div>
+                        <span class="font-bold text-[#315ECA] dark:text-[#39C6E6]">${escapeHtml(al.action)}</span>
+                        <div class="text-slate-400">${escapeHtml(al.actor)} → ${escapeHtml(al.target)}</div>
                       </div>
-                      <span class="text-[10px] font-mono text-slate-400">${al.time}</span>
+                      <span class="text-[10px] font-mono text-slate-400">${escapeHtml(al.time)}</span>
                     </div>
                   `).join('')}
                 </div>
@@ -2924,32 +2971,107 @@
     // =========================================================================
     // 9. INTERACTIVE ACTION HANDLERS
     // =========================================================================
+    function duplicateProductById(prodId) {
+      const src = state.products.find(x => x.id === prodId);
+      if (!src) return;
+      const copy = JSON.parse(JSON.stringify(src));
+      copy.id = 'prod-' + Date.now();
+      copy.title = `${src.title} (Copy)`;
+      state.products.unshift(copy);
+      if (state.intelligence[prodId]) {
+        const intelCopy = JSON.parse(JSON.stringify(state.intelligence[prodId]));
+        intelCopy.productId = copy.id;
+        state.intelligence[copy.id] = intelCopy;
+      }
+      saveState();
+      renderCurrentView();
+      showToast('Product duplicated', 'info');
+    }
+
+    function confirmDeleteProduct(prodId) {
+      const pr = state.products.find(x => x.id === prodId);
+      if (!pr) return;
+      openModal(`
+        <div class="space-y-4 text-xs">
+          <h3 class="font-bold text-base">Delete Product?</h3>
+          <p class="text-slate-400">This removes "${escapeHtml(pr.title)}" from local storage.</p>
+          <div class="flex justify-end gap-2">
+            <button onclick="closeModal()" class="px-3.5 py-2 rounded-xl border border-slate-700">Cancel</button>
+            <button onclick="deleteProductConfirmed('${escapeAttr(prodId)}')" class="px-3.5 py-2 rounded-xl bg-rose-600 text-white font-semibold">Delete</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function deleteProductConfirmed(prodId) {
+      state.products = state.products.filter(x => x.id !== prodId);
+      delete state.intelligence[prodId];
+      delete state.hooks[prodId];
+      if (state.selectedProductId === prodId) {
+        state.selectedProductId = state.products[0]?.id || null;
+      }
+      saveState();
+      closeModal();
+      renderCurrentView();
+      showToast('Deleted product', 'warning');
+    }
+
+    function addCustomHook() {
+      const prodId = state.selectedProductId || 'prod-1';
+      const pr = state.products.find(x => x.id === prodId);
+      const h = {
+        id: 'hk-' + Date.now(),
+        category: 'Curiosity-based',
+        text: `What happens when you test ${pr?.title || 'this product'} for 7 straight days?`,
+        selected: false
+      };
+      state.hooks[prodId] = state.hooks[prodId] || [];
+      state.hooks[prodId].unshift(h);
+      saveState();
+      renderCurrentView();
+      showToast('Added hook option', 'success');
+    }
+
+    function applyHookByIndex(hIdx) {
+      const prodId = state.selectedProductId || 'prod-1';
+      const list = state.hooks[prodId] || state.hooks['prod-1'] || [];
+      const h = list[hIdx];
+      const scr = state.scripts.find(s => s.id === state.activeScriptId);
+      if (h && scr) {
+        scr.hook = h.text;
+        saveState();
+        renderCurrentView();
+        showToast('Applied hook to active script', 'info');
+      }
+    }
+
     function applyScriptVariation(mode) {
       const s = state.scripts.find(x => x.id === state.activeScriptId);
       if (!s) return;
       const product = state.products.find(x => x.id === s.productId);
+      const priceStr = product?.discountPrice || product?.price || '';
       if (mode === 'rewrite') {
-        s.body = `Discover why ${product?.title || 'this upgrade'} makes everyday tasks effortless. Built with ${product?.specs?.[0] || 'precision engineering'} and available now at ${product?.discountPrice || product?.price || '$99'}.`;
+        s.body = `See how ${product?.title || 'this item'} fits into everyday routines. Features ${product?.specs?.[0] || 'practical design'}${priceStr ? ` at ${priceStr}` : ''}.`;
       } else if (mode === 'expand') {
-        s.body += ` Every detail—from ${product?.specs?.[1] || 'durable materials'} to ${product?.specs?.[2] || 'fast setup'}—is engineered to save you time every single day.`;
+        s.body += ` Additional details include ${product?.specs?.[1] || 'reliable build quality'} and ${product?.specs?.[2] || 'simple setup'}.`;
       } else if (mode === 'shorten') {
-        s.body = `${product?.title || 'This product'} delivers ${product?.specs?.[0] || 'top performance'} at ${product?.discountPrice || product?.price || '$99'}.`;
+        s.body = `${product?.title || 'This product'} highlights ${product?.specs?.[0] || 'key features'}${priceStr ? ` (${priceStr})` : ''}.`;
       } else if (mode === 'tone') {
         s.style = s.style === 'Punchy & Educational' ? 'Calm & Editorial' : 'Punchy & Educational';
         s.hook = s.style === 'Calm & Editorial'
-          ? `A closer, honest look at how ${product?.title || 'this product'} fits into a clean daily setup.`
-          : `Stop settling for slow, outdated gear—see what ${product?.title || 'this'} actually does.`;
+          ? `A straightforward look at how ${product?.title || 'this product'} works in daily use.`
+          : `Looking for a practical upgrade? Here is ${product?.title || 'this product'}.`;
       } else if (mode === 'translate') {
         if (s.lang === 'en') {
           s.lang = 'id';
-          s.hook = `Masih pakai cara lama yang bikin hasil kurang maksimal? Kenalan dengan ${product?.title || 'produk ini'}.`;
-          s.body = `${product?.title || 'Produk ini'} dirancang dengan ${product?.specs?.[0] || 'fitur presisi'} untuk membantu aktivitas harian lebih cepat dan rapi. Harga tercantum ${product?.discountPrice || product?.price || ''}.`;
-          s.cta = `Cek detail lengkap ${product?.title || 'produk ini'} sekarang juga.`;
+          s.hook = `Gambaran singkat ${product?.title || 'produk ini'} untuk kebutuhan harian.`;
+          s.body = `${product?.title || 'Produk ini'} menonjolkan ${product?.specs?.[0] || 'fitur utama'}${priceStr ? ` dengan harga tercantum ${priceStr}` : ''}.`;
+          s.cta = `Lihat detail lengkap ${product?.title || 'produk ini'}.`;
         } else {
           s.lang = 'en';
-          s.hook = `Still dealing with frustrating daily setups? Meet ${product?.title || 'this upgrade'}.`;
-          s.body = `${product?.title || 'This product'} features ${product?.specs?.[0] || 'precision engineering'} for cleaner, faster daily results at ${product?.discountPrice || product?.price || ''}.`;
-          s.cta = `Tap the link to check full specifications for ${product?.title || 'this product'}.`;
+          s.hook = `A quick overview of ${product?.title || 'this product'} for everyday use.`;
+          s.body = `${product?.title || 'This product'} highlights ${product?.specs?.[0] || 'key features'}${priceStr ? ` at ${priceStr}` : ''}.`;
+          s.cta = `Check full details for ${product?.title || 'this product'}.`;
         }
       }
       s.versions = s.versions || [];
@@ -2961,7 +3083,7 @@
       });
       saveState();
       renderCurrentView();
-      showToast(`Created non-destructive "${mode}" variation`, 'success');
+      showToast(`Created "${mode}" script revision`, 'success');
     }
 
     function reorderStoryboard(fromIdx, toIdx) {
@@ -2971,6 +3093,56 @@
       state.storyboard.forEach((sc, i) => sc.number = i + 1);
       saveState();
       renderCurrentView();
+    }
+
+    function moveCarouselSlide(fromIdx, toIdx) {
+      if (toIdx < 0 || toIdx >= state.carousel.length) return;
+      const tmp = state.carousel[fromIdx];
+      state.carousel[fromIdx] = state.carousel[toIdx];
+      state.carousel[toIdx] = tmp;
+      state.selectedSlideIdx = toIdx;
+      saveState();
+      renderCurrentView();
+    }
+
+    function applyTemplatePreset(tplIdx) {
+      const presets = [
+        { ratio: '9:16', mode: 'Image-to-Video', name: 'Problem → Solution Viral Short (30s)' },
+        { ratio: '4:5', mode: 'Slideshow Video', name: '6-Slide Educational Breakdown Carousel' },
+        { ratio: '9:16', mode: 'Image-to-Video', name: 'Price-Drop Direct Response Promo (15s)' },
+        { ratio: '9:16', mode: 'UGC-Style', name: 'Creator UGC Honest Walkthrough (45s)' }
+      ];
+      const p = presets[tplIdx];
+      const campaign = state.campaigns.find(c => c.id === state.activeCampaignId) || state.campaigns[0];
+      if (p && campaign) {
+        campaign.aspectRatio = p.ratio;
+        campaign.mediaMode = p.mode;
+        saveState();
+        navigate('video-studio');
+        showToast(`Applied template: ${p.name}`, 'success');
+      }
+    }
+
+    function setCampaignStatus(nextStatus) {
+      const campaign = state.campaigns.find(c => c.id === state.activeCampaignId) || state.campaigns[0];
+      if (!campaign) return;
+      campaign.status = nextStatus;
+      saveState();
+      renderCurrentView();
+      showToast(`Campaign status updated to ${nextStatus.replace(/_/g, ' ')}`, nextStatus === 'approved' ? 'success' : 'warning');
+    }
+
+    function duplicateActiveCampaign() {
+      const campaign = state.campaigns.find(c => c.id === state.activeCampaignId) || state.campaigns[0];
+      if (!campaign) return;
+      const dup = JSON.parse(JSON.stringify(campaign));
+      dup.id = 'cmp-' + Date.now();
+      dup.name = `${campaign.name} (Copy)`;
+      state.campaigns.unshift(dup);
+      state.activeCampaignId = dup.id;
+      saveState();
+      renderCurrentView();
+      showToast('Campaign duplicated', 'info');
     }
 
     function reschedulePost(postId, newDate) {
@@ -2984,8 +3156,15 @@
       }
     }
 
+    function deleteScheduledPost(postId) {
+      state.scheduledPosts = state.scheduledPosts.filter(x => x.id !== postId);
+      saveState();
+      renderCurrentView();
+    }
+
     function openScheduleModal() {
       const campaign = state.campaigns.find(c => c.id === state.activeCampaignId) || state.campaigns[0];
+      const defaultDate = getDynamicWeekDates()[1];
       openModal(`
         <div class="space-y-4 text-xs">
           <div class="flex items-center justify-between">
@@ -2994,7 +3173,7 @@
           </div>
           <div>
             <label class="font-semibold block mb-1">Post Title</label>
-            <input id="sch-title" value="${campaign?.name || 'Product Launch Cut'}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
+            <input id="sch-title" value="${escapeAttr(campaign?.name || 'Product Launch Cut')}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/>
           </div>
           <div class="grid grid-cols-3 gap-2">
             <div>
@@ -3009,7 +3188,7 @@
             </div>
             <div>
               <label class="font-semibold block mb-1">Date (UTC)</label>
-              <input id="sch-date" type="date" value="2026-12-11" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-2.5 py-2"/>
+              <input id="sch-date" type="date" value="${escapeAttr(defaultDate)}" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#182338] px-2.5 py-2"/>
             </div>
             <div>
               <label class="font-semibold block mb-1">Time (UTC)</label>
@@ -3018,17 +3197,36 @@
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button onclick="closeModal()" class="px-3.5 py-2 rounded-xl border border-slate-700">Cancel</button>
-            <button onclick="state.scheduledPosts.push({id:'sch-'+Date.now(), campaignId:'${campaign?.id || 'cmp-1'}', title:document.getElementById('sch-title').value, platform:document.getElementById('sch-plat').value, date:document.getElementById('sch-date').value, utcTime:document.getElementById('sch-time').value, status:'scheduled'}); saveState(); closeModal(); renderCurrentView(); showToast('Scheduled post added','success')" class="px-4 py-2 rounded-xl bg-[#315ECA] dark:bg-[#4F7CFF] text-white font-semibold">Save Schedule</button>
+            <button onclick="saveScheduledPostFromModal('${escapeAttr(campaign?.id || 'cmp-1')}')" class="px-4 py-2 rounded-xl bg-[#315ECA] dark:bg-[#4F7CFF] text-white font-semibold">Save Schedule</button>
           </div>
         </div>
       `);
+    }
+
+    function saveScheduledPostFromModal(campaignId) {
+      const title = document.getElementById('sch-title').value.trim() || 'Scheduled Post';
+      const platform = document.getElementById('sch-plat').value;
+      const date = document.getElementById('sch-date').value || getDynamicWeekDates()[0];
+      const utcTime = document.getElementById('sch-time').value || '12:00';
+      state.scheduledPosts.push({
+        id: 'sch-' + Date.now(),
+        campaignId,
+        title,
+        platform,
+        date,
+        utcTime,
+        status: 'scheduled'
+      });
+      saveState();
+      closeModal();
+      renderCurrentView();
+      showToast('Scheduled post saved to calendar', 'success');
     }
 
     function executePlatformPublish(platform) {
       const acc = state.socialAccounts[platform];
       const campaign = state.campaigns.find(c => c.id === state.activeCampaignId) || state.campaigns[0];
       const script = state.scripts.find(s => s.id === state.activeScriptId) || state.scripts[0];
-      const isDirect = acc.connected && acc.mode === 'Direct Publishing';
 
       const logEntry = {
         id: 'pub-' + Date.now(),
@@ -3036,22 +3234,23 @@
         campaign: campaign?.name || 'Active Campaign',
         platform,
         mode: acc.mode,
-        status: isDirect ? 'Published' : acc.mode === 'Draft / User Handoff' ? 'Handoff Ready' : 'Exported Pack',
-        detail: isDirect
-          ? `Dispatched via ${acc.name} adapter.`
-          : `Generated ${platform.toUpperCase()} metadata bundle (${acc.mode}) — live OAuth token not connected.`
+        status: 'Handoff Logged',
+        detail: `Logged ${platform.toUpperCase()} handoff bundle (${acc.mode}); direct external API call is not active without backend OAuth.`
       };
       state.publishLogs.unshift(logEntry);
       state.auditLogs.unshift({
         time: new Date().toLocaleTimeString(),
         actor: state.profile.name,
-        action: `PUBLISH_${platform.toUpperCase()}`,
+        action: `HANDOFF_${platform.toUpperCase()}`,
         target: campaign?.name || 'Campaign',
-        result: logEntry.status.toUpperCase()
+        result: 'LOGGED'
       });
       saveState();
       renderCurrentView();
-      copyToClipboard(`${script?.captions?.[platform] || ''}\n\n${(script?.hashtags || []).join(' ')}`, `${platform.toUpperCase()} ${logEntry.status} & caption copied!`);
+      copyToClipboard(
+        `${script?.captions?.[platform] || ''}\n\n${(script?.hashtags || []).join(' ')}`.trim(),
+        `Logged ${platform.toUpperCase()} handoff & copied caption!`
+      );
     }
 
     function openOAuthSetupModal(platform) {
@@ -3059,19 +3258,19 @@
       openModal(`
         <div class="space-y-4 text-xs">
           <div class="flex items-center justify-between">
-            <h3 class="text-base font-bold uppercase">${platform} OAuth Adapter Setup</h3>
+            <h3 class="text-base font-bold uppercase">${escapeHtml(platform)} OAuth Adapter Setup</h3>
             <button onclick="closeModal()" class="p-1">✕</button>
           </div>
-          <p class="text-slate-400">${acc.statusNote}</p>
+          <p class="text-slate-400">${escapeHtml(acc.statusNote)}</p>
           <div class="p-3 rounded-xl bg-slate-100 dark:bg-[#182338] font-mono text-[11px] space-y-1">
-            <div>Required Env Vars:</div>
-            <div class="text-[#315ECA] dark:text-[#39C6E6]">${platform.toUpperCase()}_CLIENT_ID=</div>
-            <div class="text-[#315ECA] dark:text-[#39C6E6]">${platform.toUpperCase()}_CLIENT_SECRET=</div>
-            <div>Callback URI: https://your-domain.com/api/oauth/${platform}/callback</div>
+            <div>Server Environment Variables Required:</div>
+            <div class="text-[#315ECA] dark:text-[#39C6E6]">${escapeHtml(platform.toUpperCase())}_CLIENT_ID=...</div>
+            <div class="text-[#315ECA] dark:text-[#39C6E6]">${escapeHtml(platform.toUpperCase())}_CLIENT_SECRET=...</div>
+            <div>Callback URI: https://your-backend.example.com/api/oauth/${escapeHtml(platform)}/callback</div>
           </div>
           <div class="flex justify-end gap-2">
             <button onclick="closeModal()" class="px-3.5 py-2 rounded-xl border border-slate-700">Close</button>
-            <button onclick="state.socialAccounts['${platform}'].mode='Draft / User Handoff'; saveState(); closeModal(); renderCurrentView(); showToast('Configured ${platform.toUpperCase()} in Safe User Handoff mode','info')" class="px-4 py-2 rounded-xl bg-[#315ECA] dark:bg-[#4F7CFF] text-white font-semibold">Use Handoff Mode</button>
+            <button onclick="state.socialAccounts['${platform}'].mode='Draft / User Handoff'; saveState(); closeModal(); renderCurrentView(); showToast('Set ${platform.toUpperCase()} to Draft / User Handoff','info')" class="px-4 py-2 rounded-xl bg-[#315ECA] dark:bg-[#4F7CFF] text-white font-semibold">Use Handoff Mode</button>
           </div>
         </div>
       `);
@@ -3079,22 +3278,25 @@
 
     function exportAnalyticsReport() {
       const rows = [
-        ['Platform', 'OAuth_Status', 'Views', 'Engagement', 'Clicks'],
-        ...['youtube', 'instagram', 'tiktok', 'facebook', 'x'].map(pl => [
-          pl.toUpperCase(),
-          state.socialAccounts[pl].connected ? 'Connected' : 'Not Connected',
-          'Unavailable',
-          'Unavailable',
-          'Unavailable'
-        ])
+        ['Platform', 'OAuth_Status', 'Views', 'Engagement', 'Clicks'].map(csvCell),
+        ...['youtube', 'instagram', 'tiktok', 'facebook', 'x'].map(pl => {
+          const acc = state.socialAccounts[pl];
+          return [
+            pl.toUpperCase(),
+            acc.connected ? 'Connected' : 'Not Connected',
+            'Unavailable',
+            'Unavailable',
+            'Unavailable'
+          ].map(csvCell);
+        })
       ];
       const csv = rows.map(r => r.join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv' });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `productflow-analytics-${Date.now()}.csv`;
       a.click();
-      showToast('Exported honest analytics CSV report.', 'success');
+      showToast('Exported analytics CSV report.', 'success');
     }
 
     function exportWorkspaceJson() {
@@ -3103,7 +3305,32 @@
       a.href = URL.createObjectURL(blob);
       a.download = `productflow-workspace-backup-${Date.now()}.json`;
       a.click();
-      showToast('Exported full workspace backup JSON.', 'success');
+      showToast('Exported workspace backup JSON.', 'success');
+    }
+
+    function importWorkspaceJson(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed || !Array.isArray(parsed.products)) {
+            showToast('Invalid workspace JSON structure.', 'error');
+            return;
+          }
+          state = { ...createInitialState(), ...parsed };
+          saveState();
+          applyTheme();
+          updateStaticTranslations();
+          renderNavigation();
+          renderCurrentView();
+          showToast('Imported workspace JSON successfully!', 'success');
+        } catch {
+          showToast('Failed to parse JSON file.', 'error');
+        }
+      };
+      reader.readAsText(file);
     }
 
     // =========================================================================
