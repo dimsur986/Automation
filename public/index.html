@@ -1,43 +1,1208 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ProductFlow Personal</title>
+  <title>PRODUCTFLOW AI — Personal Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            navy: '#0B1020',
+            darkSurface: '#111827',
+            darkSecondary: '#182338',
+            electric: '#4F7CFF',
+            cyanAccent: '#39C6E6',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    h1, h2, h3, .font-display { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; }
+    .glass-dark { background: rgba(17, 24, 39, 0.85); backdrop-filter: blur(12px); }
+    .glass-light { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(12px); }
+    .drag-over { outline: 2px dashed #4F7CFF; outline-offset: -2px; }
+  </style>
 </head>
-<body>
-  <h1>ProductFlow Personal</h1>
-  <form id="item-form">
-    <input id="item-input" type="text" placeholder="Tulis item atau alur kerja..." required />
-    <button type="submit">Tambah</button>
-  </form>
-  <ul id="item-list"></ul>
+<body class="bg-[#F7F9FC] text-[#172033] dark:bg-[#0B1020] dark:text-[#F8FAFC] transition-colors duration-200">
+
+  <div id="toast-container" class="fixed top-4 right-4 z-[95] flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <div id="app-modal" class="hidden fixed inset-0 z-[85] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+    <div id="app-modal-content" class="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-2xl"></div>
+  </div>
+
+  <div id="mobile-backdrop" onclick="toggleMobileDrawer(false)" class="hidden fixed inset-0 z-40 bg-black/60 lg:hidden"></div>
+
+  <div class="min-h-screen flex">
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-64 -translate-x-full lg:translate-x-0 lg:static shrink-0 border-r border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#111827] flex flex-col transition-transform duration-200">
+      <div class="h-16 px-4 flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800/80">
+        <button onclick="navigate('overview')" class="flex items-center gap-2.5 text-left">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#4F7CFF] to-[#39C6E6] flex items-center justify-center text-white font-display font-extrabold text-sm">
+            PF
+          </div>
+          <div>
+            <div class="font-display font-bold text-sm tracking-tight leading-none">PRODUCTFLOW <span class="text-[#315ECA] dark:text-[#39C6E6]">AI</span></div>
+            <div class="text-[10px] text-slate-500 dark:text-[#94A3B8] mt-1 font-medium">Personal Studio</div>
+          </div>
+        </button>
+        <button onclick="toggleMobileDrawer(false)" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-[#182338]">✕</button>
+      </div>
+
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto p-3 space-y-4 text-xs font-medium"></nav>
+
+      <div class="p-3 border-t border-slate-200/80 dark:border-slate-800/80 text-[11px]">
+        <div class="rounded-xl p-3 bg-slate-50 dark:bg-[#182338] border border-slate-200/70 dark:border-slate-700/60 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">Backend Server</span>
+            <span id="backend-status-badge" class="font-semibold text-amber-400">Checking...</span>
+          </div>
+          <div class="text-[10px] text-slate-400 truncate" id="backend-url-label">http://localhost:4000</div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="sticky top-0 z-30 h-16 border-b border-slate-200/80 dark:border-slate-800/80 glass-light dark:glass-dark px-4 lg:px-6 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 flex-1 min-w-0">
+          <button onclick="toggleMobileDrawer(true)" class="lg:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#182338]">☰</button>
+          <div class="relative flex-1 max-w-md">
+            <input id="global-search" type="text" oninput="handleGlobalSearch(this.value)" placeholder="Cari produk, skrip, kampanye..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-[#182338] outline-none focus:border-[#4F7CFF]" />
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="toggleTheme()" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#182338] hover:border-[#4F7CFF]" title="Tema Gelap/Terang">
+            <span id="theme-icon">☀️</span>
+          </button>
+          <button onclick="navigate('create')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#315ECA] dark:bg-[#4F7CFF] text-white hover:opacity-95">
+            <span>+</span><span>Kampanye URL</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="main-view" class="flex-1 p-4 lg:p-6 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto"></main>
+    </div>
+  </div>
+
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-200 dark:border-slate-800 glass-light dark:glass-dark px-2 py-1.5 flex justify-around text-[10px] font-medium">
+    <button onclick="navigate('overview')" class="flex flex-col items-center gap-0.5 py-1 px-2"><span>📊</span><span>Home</span></button>
+    <button onclick="navigate('create')" class="flex flex-col items-center gap-0.5 py-1 px-2 text-[#315ECA] dark:text-[#39C6E6] font-semibold"><span>✨</span><span>Buat</span></button>
+    <button onclick="navigate('video-studio')" class="flex flex-col items-center gap-0.5 py-1 px-2"><span>🎬</span><span>Video</span></button>
+    <button onclick="navigate('review')" class="flex flex-col items-center gap-0.5 py-1 px-2"><span>✅</span><span>Review</span></button>
+    <button onclick="navigate('affiliate')" class="flex flex-col items-center gap-0.5 py-1 px-2"><span>🔗</span><span>Link</span></button>
+  </nav>
 
   <script>
-    const listEl = document.getElementById('item-list');
-    const formEl = document.getElementById('item-form');
-    const inputEl = document.getElementById('item-input');
-
-    async function loadItems() {
-      const res = await fetch('/api/items');
-      const items = await res.json();
-      listEl.innerHTML = items.map(item => `<li>${item.title}</li>`).join('');
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
-    formEl.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const title = inputEl.value.trim();
-      if (!title) return;
-      await fetch('/api/items', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title })
-      });
-      inputEl.value = '';
-      loadItems();
-    });
+    function escapeAttr(val) {
+      return escapeHtml(val).replace(/`/g, '&#96;');
+    }
 
-    loadItems();
+    function csvCell(val) {
+      return `"${String(val ?? '').replace(/"/g, '""')}"`;
+    }
+
+    function generateProductSvg(title, subtitle, c1 = '#4F7CFF', c2 = '#39C6E6') {
+      const safeTitle = String(title || 'Product').slice(0, 26).replace(/[<>&"]/g, '');
+      const safeSub = String(subtitle || 'Personal Asset').slice(0, 32).replace(/[<>&"]/g, '');
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#0B1020"/>
+            <stop offset="100%" stop-color="#182338"/>
+          </linearGradient>
+          <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${c1}"/>
+            <stop offset="100%" stop-color="${c2}"/>
+          </linearGradient>
+        </defs>
+        <rect width="800" height="800" rx="48" fill="url(#g)"/>
+        <rect x="170" y="150" width="460" height="340" rx="36" fill="#111827" stroke="url(#accent)" stroke-width="4"/>
+        <circle cx="400" cy="320" r="64" fill="url(#accent)"/>
+        <text x="400" y="565" text-anchor="middle" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="34" font-weight="700">${safeTitle}</text>
+        <text x="400" y="612" text-anchor="middle" fill="#94A3B8" font-family="Inter, sans-serif" font-size="22" font-weight="500">${safeSub}</text>
+      </svg>`;
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    }
+
+    function getDynamicWeekDates() {
+      const dates = [];
+      const now = new Date();
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(now);
+        d.setDate(now.getDate() + i);
+        dates.push(d.toISOString().slice(0, 10));
+      }
+      return dates;
+    }
+
+    const STORAGE_KEY = 'productflow_personal_v1';
+
+    function createInitialState() {
+      const weekDates = getDynamicWeekDates();
+      const prod1 = {
+        id: 'prod-1',
+        url: 'https://example.com/products/portable-burr-grinder',
+        domain: 'example.com',
+        title: 'AeroBrew Precision Burr Grinder Pro',
+        brand: 'AeroBrew',
+        category: 'Home & Coffee',
+        price: '$129.00',
+        discountPrice: '$99.00',
+        description: '40mm stainless steel conical burr grinder with 38 grind steps, anti-static chute, and USB-C charging.',
+        specs: ['40mm SUS420 steel conical burrs', '38 stepped settings', 'Anti-static chute', 'USB-C rechargeable'],
+        images: [
+          generateProductSvg('AeroBrew Grinder Pro', '38 Grind Settings', '#4F7CFF', '#39C6E6'),
+          generateProductSvg('40mm Steel Burrs', 'Anti-Static Chute', '#315ECA', '#10B981')
+        ],
+        createdAt: new Date().toISOString()
+      };
+
+      return {
+        theme: 'dark',
+        activePage: 'overview',
+        searchQuery: '',
+        backendUrl: 'http://localhost:4000',
+        geminiApiKey: '',
+        selectedProductId: 'prod-1',
+        activeCampaignId: 'cmp-1',
+        activeScriptId: 'scr-1',
+        products: [prod1],
+        intelligence: {
+          'prod-1': {
+            usp: '38-step steel conical burr precision + anti-static cordless USB-C design.',
+            targetAudience: 'Home coffee brewers, remote workers, and travelers.',
+            painPoints: ['Uneven blade grind bitterness', 'Static coffee grounds mess'],
+            angles: ['Blade Grinder Upgrade', 'Zero-Mess Morning Routine', 'Café Quality Anywhere']
+          }
+        },
+        hooks: {
+          'prod-1': [
+            { id: 'h-1', category: 'Problem', text: 'Your coffee beans are not the problem—your uneven grinder is ruining every cup.' },
+            { id: 'h-2', category: 'Benefit', text: '38 precision grind settings and zero static mess in a compact USB-C grinder.' },
+            { id: 'h-3', category: 'Comparison', text: 'Daily café runs vs. grinding fresh steel-burr coffee at home in 30 seconds.' },
+            { id: 'h-4', category: 'Direct', text: 'Check AeroBrew Pro details and current pricing before stock runs low.' }
+          ]
+        },
+        scripts: [
+          {
+            id: 'scr-1',
+            productId: 'prod-1',
+            title: '30s Short — Blade Grinder Upgrade',
+            duration: 30,
+            hook: 'Your coffee beans are not the problem—your uneven grinder is ruining every cup.',
+            body: 'Uneven grounds cause bitter and sour extraction. AeroBrew Pro uses 40mm stainless steel conical burrs with 38 settings, an anti-static chute, and USB-C charging.',
+            cta: 'Tap the link in bio to see full specs and promo pricing.',
+            captions: {
+              instagram: 'Stop blaming your coffee beans ☕ 38 steel conical burr settings + anti-static chute. Link in bio!',
+              tiktok: 'Why your home coffee tastes bitter (30s fix) ☕ #homebarista #coffeetok',
+              youtube: 'AeroBrew Precision Burr Grinder Pro — Features & Setup',
+              facebook: 'Upgrade your morning coffee with 38 grind steps and USB-C portability.',
+              x: 'Good beans + uneven grinder = bitter cup. AeroBrew Pro fixes grind consistency.'
+            }
+          }
+        ],
+        storyboard: [
+          { id: 'sc-1', duration: 5, narration: 'Your coffee beans are not the problem—your uneven grinder is ruining every cup.', visual: 'Hero product zoom', imageIdx: 0, onScreenText: 'Stop Ruining Good Beans ☕' },
+          { id: 'sc-2', duration: 10, narration: '40mm steel conical burrs give 38 grind settings from fine espresso to coarse French press.', visual: 'Burr & dial close-up', imageIdx: 1, onScreenText: '40mm Burrs • 38 Steps' },
+          { id: 'sc-3', duration: 10, narration: 'Anti-static chute keeps your counter clean and USB-C charges on the go.', visual: 'Countertop view', imageIdx: 0, onScreenText: 'Zero Static • USB-C' },
+          { id: 'sc-4', duration: 5, narration: 'Tap the link to check full product details.', visual: 'Final product card', imageIdx: 1, onScreenText: 'See Details →' }
+        ],
+        carousel: [
+          { id: 'sl-1', badge: 'SLIDE 1', headline: 'Why Home Coffee Tastes Bitter', subtext: 'Uneven grind size ruins extraction.', accent: '#4F7CFF', imageIdx: 0 },
+          { id: 'sl-2', badge: '40MM BURRS', headline: '38 Precision Grind Settings', subtext: 'Dial in espresso, pour-over, or French press.', accent: '#39C6E6', imageIdx: 1 },
+          { id: 'sl-3', badge: 'CLEAN SETUP', headline: 'Anti-Static Chute + USB-C', subtext: 'Less mess on the counter, portable anywhere.', accent: '#10B981', imageIdx: 0 },
+          { id: 'sl-4', badge: 'NEXT STEP', headline: 'Check Full Specs & Link', subtext: 'Save this post or open the product link.', accent: '#4F7CFF', imageIdx: 1 }
+        ],
+        selectedSlideIdx: 0,
+        campaigns: [
+          {
+            id: 'cmp-1',
+            productId: 'prod-1',
+            scriptId: 'scr-1',
+            name: 'AeroBrew Launch Cut',
+            status: 'ready_for_review',
+            aspectRatio: '9:16',
+            mediaMode: 'Image-to-Video',
+            motionEffect: 'Ken Burns',
+            voiceSpeed: 1.0
+          }
+        ],
+        scheduledPosts: [
+          { id: 'sch-1', title: 'AeroBrew Hook #1', platform: 'tiktok', date: weekDates[1], time: '14:00' },
+          { id: 'sch-2', title: 'AeroBrew Short Cut', platform: 'youtube', date: weekDates[2], time: '09:30' }
+        ],
+        affiliateLinks: [
+          {
+            id: 'aff-1',
+            code: 'aerobrew-tt',
+            label: 'TikTok Bio Link',
+            campaignId: 'cmp-1',
+            platform: 'tiktok',
+            destinationUrl: 'https://example.com/products/portable-burr-grinder?ref=personal',
+            clicks: 0,
+            conversions: 0,
+            commission: 0
+          }
+        ],
+        lastRenderedVideoUrl: ''
+      };
+    }
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return { ...createInitialState(), ...JSON.parse(raw) };
+      } catch {}
+      return createInitialState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {}
+    }
+
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toast-container');
+      const cls = {
+        success: 'border-emerald-500/40 bg-emerald-950/95 text-emerald-100',
+        info: 'border-[#4F7CFF]/50 bg-[#111827]/95 text-slate-100',
+        warning: 'border-amber-500/50 bg-amber-950/95 text-amber-100',
+        error: 'border-rose-500/50 bg-rose-950/95 text-rose-100'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto rounded-xl border px-4 py-3 text-xs font-medium shadow-xl ${cls[type] || cls.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3200);
+    }
+
+    function openModal(html) {
+      document.getElementById('app-modal-content').innerHTML = html;
+      document.getElementById('app-modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('app-modal').classList.add('hidden');
+    }
+
+    function applyTheme() {
+      const root = document.documentElement;
+      if (state.theme === 'dark') {
+        root.classList.add('dark');
+        document.getElementById('theme-icon').textContent = '☀️';
+      } else {
+        root.classList.remove('dark');
+        document.getElementById('theme-icon').textContent = '🌙';
+      }
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      saveState();
+      renderCurrentView();
+    }
+
+    function toggleMobileDrawer(open) {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full', !open);
+      document.getElementById('mobile-backdrop').classList.toggle('hidden', !open);
+    }
+
+    function handleGlobalSearch(q) {
+      state.searchQuery = String(q || '').toLowerCase();
+      if (['products', 'campaigns'].includes(state.activePage)) renderCurrentView();
+    }
+
+    const NAV_ITEMS = [
+      { group: 'Alur Kerja', items: [
+        { id: 'overview', icon: '📊', label: 'Dashboard' },
+        { id: 'create', icon: '✨', label: 'Ekstrak URL / Manual' },
+        { id: 'intelligence', icon: '🧠', label: 'Intelijen Produk' },
+        { id: 'products', icon: '📦', label: 'Produk Saya' }
+      ]},
+      { group: 'Studio Kreatif', items: [
+        { id: 'content-studio', icon: '✍️', label: 'Hook, Skrip & Caption' },
+        { id: 'storyboard', icon: '🎞️', label: 'Storyboard' },
+        { id: 'video-studio', icon: '🎬', label: 'Video Studio & FFmpeg' },
+        { id: 'carousel-studio', icon: '🖼️', label: 'Carousel PNG' }
+      ]},
+      { group: 'Distribusi & Tracking', items: [
+        { id: 'review', icon: '✅', label: 'Review & QC' },
+        { id: 'calendar', icon: '📅', label: 'Kalender Jadwal' },
+        { id: 'affiliate', icon: '🔗', label: 'Affiliate Link & Stats' },
+        { id: 'campaigns', icon: '🗂️', label: 'Kampanye' },
+        { id: 'settings', icon: '⚙️', label: 'Pengaturan & Backup' }
+      ]}
+    ];
+
+    function renderNavigation() {
+      const nav = document.getElementById('sidebar-nav');
+      nav.innerHTML = NAV_ITEMS.map(sec => `
+        <div>
+          <div class="px-2.5 mb-1.5 text-[10px] uppercase tracking-wider font-semibold text-slate-400">${escapeHtml(sec.group)}</div>
+          <div class="space-y-0.5">
+            ${sec.items.map(it => {
+              const active = state.activePage === it.id;
+              return `
+                <button onclick="navigate('${escapeAttr(it.id)}')" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition ${
+                  active ? 'bg-[#4F7CFF]/15 text-[#315ECA] dark:text-[#39C6E6] font-semibold' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#182338]'
+                }">
+                  <span>${it.icon}</span><span class="truncate">${escapeHtml(it.label)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    let videoFrameReq = null;
+    let videoPaused = false;
+    let videoManualProg = null;
+
+    function navigate(pageId) {
+      if (videoFrameReq) { cancelAnimationFrame(videoFrameReq); videoFrameReq = null; }
+      state.activePage = pageId;
+      toggleMobileDrawer(false);
+      saveState();
+      renderNavigation();
+      renderCurrentView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function copyText(txt, label = 'Tersalin!') {
+      const val = String(txt ?? '');
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(val).then(() => showToast(label, 'success')).catch(() => fallbackCopy(val, label));
+        return;
+      }
+      fallbackCopy(val, label);
+    }
+
+    function fallbackCopy(val, label) {
+      const ta = document.createElement('textarea');
+      ta.value = val;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(label, 'success'); } catch { showToast('Gagal menyalin otomatis', 'warning'); }
+      ta.remove();
+    }
+
+    async function checkBackendHealth() {
+      const badge = document.getElementById('backend-status-badge');
+      const label = document.getElementById('backend-url-label');
+      if (label) label.textContent = state.backendUrl || 'http://localhost:4000';
+      try {
+        const res = await fetch(`${state.backendUrl}/api/health`, { signal: AbortSignal.timeout(1500) });
+        if (res.ok) {
+          const data = await res.json();
+          if (badge) {
+            badge.textContent = data.ffmpeg ? 'Online + FFmpeg' : 'Online (No FFmpeg)';
+            badge.className = 'font-semibold text-emerald-400';
+          }
+          return true;
+        }
+      } catch {}
+      if (badge) {
+        badge.textContent = 'Offline (Local Mode)';
+        badge.className = 'font-semibold text-slate-400';
+      }
+      return false;
+    }
+
+    async function createProductFromUrl(rawUrl) {
+      const cleaned = String(rawUrl || '').trim();
+      if (!cleaned) { showToast('Masukkan URL produk terlebih dahulu.', 'error'); return; }
+      let parsed;
+      try {
+        parsed = new URL(cleaned.startsWith('http') ? cleaned : 'https://' + cleaned);
+      } catch {
+        showToast('Format URL tidak valid.', 'error');
+        return;
+      }
+
+      let extracted = null;
+      try {
+        const res = await fetch(`${state.backendUrl}/api/extract`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: parsed.href }),
+          signal: AbortSignal.timeout(6000)
+        });
+        if (res.ok) extracted = await res.json();
+      } catch {}
+
+      const slug = parsed.pathname.split('/').filter(Boolean).pop() || parsed.hostname.split('.')[0];
+      const title = (extracted?.title || slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())).slice(0, 60);
+      const brand = extracted?.brand || parsed.hostname.split('.')[0].replace(/\b\w/g, c => c.toUpperCase());
+      const price = extracted?.price || '$59.00';
+      const desc = extracted?.description || `Produk dari ${parsed.hostname}. Verifikasi detail & harga sebelum publikasi.`;
+      const prodId = 'prod-' + Date.now();
+      const scrId = 'scr-' + Date.now();
+      const cmpId = 'cmp-' + Date.now();
+
+      // Prefer real photos scraped from the product page — these are what you'll
+      // actually use in external video/image editing tools. Only fall back to a
+      // generated placeholder card if the backend found no usable image (e.g.
+      // backend offline, or the page has no og:image).
+      const realImages = Array.isArray(extracted?.images) ? extracted.images.filter(Boolean) : [];
+      const hasRealImages = realImages.length > 0;
+      const images = hasRealImages ? realImages : [generateProductSvg(title, brand, '#4F7CFF', '#39C6E6')];
+
+      const newProd = {
+        id: prodId,
+        url: parsed.href,
+        domain: parsed.hostname,
+        title,
+        brand,
+        category: extracted?.category || 'General',
+        price,
+        discountPrice: '',
+        description: desc,
+        specs: extracted?.specs?.length ? extracted.specs : [`Sumber: ${parsed.hostname}`, 'Spesifikasi terverifikasi manual/sumber'],
+        images,
+        imagesSource: hasRealImages ? 'scraped' : 'placeholder',
+        createdAt: new Date().toISOString()
+      };
+
+      state.products.unshift(newProd);
+      state.intelligence[prodId] = {
+        usp: `${title} dari ${brand} dengan harga acuan ${price}.`,
+        targetAudience: 'Pembeli online & kreator konten.',
+        painPoints: ['Sulit menemukan informasi produk yang ringkas', 'Ingin membandingkan nilai sebelum beli'],
+        angles: ['Ringkasan Fitur Utama', 'Cocok untuk Kebutuhan Harian', 'Perbandingan Nilai']
+      };
+      state.hooks[prodId] = [
+        { id: 'h-' + Date.now() + '-1', category: 'Hook', text: `Cek detail ${title} sebelum memutuskan beli.` },
+        { id: 'h-' + Date.now() + '-2', category: 'Benefit', text: `Kenapa ${title} (${price}) menarik untuk rutinitas harian?` }
+      ];
+      state.scripts.unshift({
+        id: scrId,
+        productId: prodId,
+        title: `30s Cut — ${title}`,
+        duration: 30,
+        hook: state.hooks[prodId][0].text,
+        body: `${title} dari ${brand}. ${desc}`,
+        cta: `Lihat detail lengkap ${title}.`,
+        captions: {
+          instagram: `${title} (${price}) ✨ Cek detail lengkapnya.`,
+          tiktok: `Review singkat ${title} 👀 #produk #rekomendasi`,
+          youtube: `${title} — Ringkasan Fitur (${price})`,
+          facebook: `${title} oleh ${brand} — ${price}.`,
+          x: `${title} (${price}) — ringkasan fitur & catatan singkat.`
+        }
+      });
+      state.campaigns.unshift({
+        id: cmpId,
+        productId: prodId,
+        scriptId: scrId,
+        name: `${title} — Kampanye`,
+        status: 'ready_for_review',
+        aspectRatio: '9:16',
+        mediaMode: 'Image-to-Video',
+        motionEffect: 'Ken Burns',
+        voiceSpeed: 1.0
+      });
+
+      state.selectedProductId = prodId;
+      state.activeScriptId = scrId;
+      state.activeCampaignId = cmpId;
+      saveState();
+      navigate('intelligence');
+      showToast(
+        hasRealImages
+          ? `Produk "${title}" ditambahkan dengan ${realImages.length} foto asli.`
+          : `Produk "${title}" ditambahkan. Tidak ada foto ditemukan di halaman — pakai placeholder, unggah foto manual sebelum produksi.`,
+        hasRealImages ? 'success' : 'warning'
+      );
+    }
+
+    function openManualModal() {
+      openModal(`
+        <div class="space-y-4 text-xs">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold">Input Produk Manual</h3>
+            <button onclick="closeModal()">✕</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="font-semibold block mb-1">Nama Produk *</label><input id="m-title" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/></div>
+            <div><label class="font-semibold block mb-1">Brand</label><input id="m-brand" value="Personal" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/></div>
+            <div><label class="font-semibold block mb-1">Harga</label><input id="m-price" value="$49.00" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/></div>
+            <div><label class="font-semibold block mb-1">URL Tujuan / Afiliasi</label><input id="m-url" value="https://example.com/item" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/></div>
+          </div>
+          <div><label class="font-semibold block mb-1">Deskripsi / Fitur (1 baris = 1 poin)</label><textarea id="m-specs" rows="3" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"></textarea></div>
+          <div class="flex justify-end gap-2">
+            <button onclick="closeModal()" class="px-3.5 py-2 rounded-xl border border-slate-700">Batal</button>
+            <button onclick="saveManualProduct()" class="px-4 py-2 rounded-xl bg-[#4F7CFF] text-white font-semibold">Simpan</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveManualProduct() {
+      const title = document.getElementById('m-title').value.trim();
+      if (!title) { showToast('Nama produk wajib diisi.', 'error'); return; }
+      const brand = document.getElementById('m-brand').value.trim() || 'Personal';
+      const price = document.getElementById('m-price').value.trim() || '$49.00';
+      const url = document.getElementById('m-url').value.trim() || 'https://example.com';
+      const specs = document.getElementById('m-specs').value.split('\n').map(s => s.trim()).filter(Boolean);
+      const prodId = 'prod-' + Date.now();
+      const scrId = 'scr-' + Date.now();
+      const cmpId = 'cmp-' + Date.now();
+
+      state.products.unshift({
+        id: prodId, url, domain: 'manual', title, brand, category: 'Manual',
+        price, discountPrice: '', description: specs.join('. ') || title,
+        specs: specs.length ? specs : ['Data manual'],
+        images: [generateProductSvg(title, brand, '#4F7CFF', '#39C6E6')],
+        createdAt: new Date().toISOString()
+      });
+      state.intelligence[prodId] = {
+        usp: `${title} (${price})`,
+        targetAudience: 'Audiens target kampanye pribadi',
+        painPoints: ['Kebutuhan praktis harian'],
+        angles: ['Fokus Fitur Utama', 'Nilai Harga']
+      };
+      state.hooks[prodId] = [{ id: 'h-' + Date.now(), category: 'Hook', text: `Cek detail ${title} sekarang.` }];
+      state.scripts.unshift({
+        id: scrId, productId: prodId, title: `Skrip — ${title}`, duration: 30,
+        hook: `Cek detail ${title} sekarang.`, body: specs.join('. ') || title,
+        cta: `Lihat link ${title}.`,
+        captions: { instagram: title, tiktok: title, youtube: title, facebook: title, x: title }
+      });
+      state.campaigns.unshift({
+        id: cmpId, productId: prodId, scriptId: scrId, name: `${title} — Kampanye`,
+        status: 'ready_for_review', aspectRatio: '9:16', mediaMode: 'Image-to-Video',
+        motionEffect: 'Ken Burns', voiceSpeed: 1.0
+      });
+      state.selectedProductId = prodId;
+      state.activeScriptId = scrId;
+      state.activeCampaignId = cmpId;
+      saveState();
+      closeModal();
+      navigate('intelligence');
+      showToast('Produk manual disimpan!', 'success');
+    }
+
+    function startVideoPreview(canvasId) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const prod = state.products.find(p => p.id === state.selectedProductId) || state.products[0];
+      const cmp = state.campaigns.find(c => c.id === state.activeCampaignId) || state.campaigns[0];
+      const scenes = state.storyboard;
+      const dims = { '9:16': [360, 640], '16:9': [640, 360], '1:1': [480, 480], '4:5': [400, 500] };
+      const [w, h] = dims[cmp?.aspectRatio || '9:16'] || [360, 640];
+      canvas.width = w; canvas.height = h;
+      const imgs = (prod?.images || []).map(src => { const im = new Image(); im.src = src; return im; });
+      if (videoFrameReq) cancelAnimationFrame(videoFrameReq);
+      const t0 = performance.now();
+      const durMs = Math.max(3000, scenes.reduce((s, x) => s + (Number(x.duration) || 5), 0) * 350);
+
+      function frame(now) {
+        if (!document.getElementById(canvasId)) return;
+        let prog = videoManualProg !== null ? videoManualProg : (!videoPaused ? ((now - t0) % durMs) / durMs : (Number(document.getElementById('vid-scrubber')?.value || 0) / 100));
+        const scr = document.getElementById('vid-scrubber');
+        if (scr && videoManualProg === null) scr.value = Math.round(prog * 100);
+        const idx = Math.min(scenes.length - 1, Math.floor(prog * scenes.length));
+        const sc = scenes[idx] || { onScreenText: prod?.title, narration: '' };
+
+        ctx.fillStyle = '#0B1020';
+        ctx.fillRect(0, 0, w, h);
+        const im = imgs[sc.imageIdx % Math.max(1, imgs.length)];
+        if (im && im.complete) {
+          const z = cmp?.motionEffect === 'Static' ? 1 : 1 + 0.06 * Math.sin(prog * Math.PI * 2);
+          const sz = Math.min(w * 0.68, h * 0.44);
+          ctx.drawImage(im, (w - sz * z) / 2, h * 0.14 - (sz * z - sz) / 2, sz * z, sz * z);
+        }
+        ctx.fillStyle = 'rgba(17,24,39,0.92)';
+        ctx.fillRect(18, h * 0.68, w - 36, h * 0.24);
+        ctx.fillStyle = '#39C6E6';
+        ctx.font = 'bold 14px Plus Jakarta Sans, sans-serif';
+        ctx.fillText(String(sc.onScreenText || '').slice(0, 32), 28, h * 0.68 + 28);
+        ctx.fillStyle = '#F8FAFC';
+        ctx.font = '12px Inter, sans-serif';
+        ctx.fillText(String(sc.narration || '').slice(0, 52), 28, h * 0.68 + 54);
+        videoFrameReq = requestAnimationFrame(frame);
+      }
+      videoFrameReq = requestAnimationFrame(frame);
+    }
+
+    async function renderServerMp4WithFfmpeg() {
+      const scr = state.scripts.find(s => s.id === state.activeScriptId) || state.scripts[0];
+      const cmp = state.campaigns.find(c => c.id === state.activeCampaignId) || state.campaigns[0];
+      const prod = state.products.find(p => p.id === state.selectedProductId) || state.products[0];
+      showToast('Mengirim job render ke backend lokal (FFmpeg)...', 'info');
+      try {
+        const res = await fetch(`${state.backendUrl}/api/render-video`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: prod?.title || 'Campaign Video',
+            narration: `${scr?.hook || ''} ${scr?.body || ''} ${scr?.cta || ''}`.trim(),
+            storyboard: state.storyboard,
+            aspectRatio: cmp?.aspectRatio || '9:16',
+            voiceSpeed: cmp?.voiceSpeed || 1.0
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Render gagal');
+        state.lastRenderedVideoUrl = `${state.backendUrl}${data.videoUrl}`;
+        saveState();
+        renderCurrentView();
+        showToast('Video MP4 berdurasi penuh selesai di-render!', 'success');
+      } catch (err) {
+        showToast(`Render backend gagal: ${err.message}. Pastikan server Node.js & FFmpeg aktif.`, 'error');
+      }
+    }
+
+    function renderCarouselPreview() {
+      const c = document.getElementById('carousel-canvas');
+      if (!c) return;
+      const sl = state.carousel[state.selectedSlideIdx] || state.carousel[0];
+      c.width = 432; c.height = 540;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0B1020'; ctx.fillRect(0, 0, 432, 540);
+      ctx.strokeStyle = sl.accent || '#4F7CFF'; ctx.lineWidth = 4; ctx.strokeRect(16, 16, 400, 508);
+      ctx.fillStyle = sl.accent || '#4F7CFF'; ctx.fillRect(36, 42, 130, 26);
+      ctx.fillStyle = '#FFF'; ctx.font = 'bold 11px Inter, sans-serif'; ctx.fillText(String(sl.badge || ''), 48, 59);
+      ctx.fillStyle = '#F8FAFC'; ctx.font = 'bold 24px Plus Jakarta Sans, sans-serif'; ctx.fillText(String(sl.headline || '').slice(0, 28), 36, 125);
+      ctx.fillStyle = '#94A3B8'; ctx.font = '14px Inter, sans-serif'; ctx.fillText(String(sl.subtext || '').slice(0, 46), 36, 165);
+    }
+
+    function exportSlidePng(idx, silent = false) {
+      const sl = state.carousel[idx];
+      if (!sl) return;
+      const c = document.createElement('canvas');
+      c.width = 1080; c.height = 1350;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0B1020'; ctx.fillRect(0, 0, 1080, 1350);
+      ctx.strokeStyle = sl.accent || '#4F7CFF'; ctx.lineWidth = 12; ctx.strokeRect(48, 48, 984, 1254);
+      ctx.fillStyle = sl.accent || '#4F7CFF'; ctx.fillRect(96, 110, 300, 54);
+      ctx.fillStyle = '#FFF'; ctx.font = 'bold 24px Inter, sans-serif'; ctx.fillText(String(sl.badge || ''), 120, 146);
+      ctx.fillStyle = '#F8FAFC'; ctx.font = 'bold 60px Plus Jakarta Sans, sans-serif'; ctx.fillText(String(sl.headline || '').slice(0, 28), 96, 300);
+      ctx.fillStyle = '#94A3B8'; ctx.font = '34px Inter, sans-serif'; ctx.fillText(String(sl.subtext || '').slice(0, 44), 96, 380);
+      const a = document.createElement('a');
+      a.download = `slide-${idx + 1}.png`;
+      a.href = c.toDataURL('image/png');
+      a.click();
+      if (!silent) showToast(`Slide #${idx + 1} diunduh (PNG).`, 'success');
+    }
+
+    async function exportAllSlidesPng() {
+      for (let i = 0; i < state.carousel.length; i++) {
+        exportSlidePng(i, true);
+        await new Promise(r => setTimeout(r, 150));
+      }
+      showToast(`Semua ${state.carousel.length} slide PNG diunduh!`, 'success');
+    }
+
+    function slugify(str) {
+      return String(str || 'produk').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 40) || 'produk';
+    }
+
+    function downloadDataUri(dataUri, fileName) {
+      const a = document.createElement('a');
+      a.href = dataUri;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    // Downloads one product photo. Real scraped photos (http/https URLs) are
+    // routed through the backend's /api/download-image proxy so the browser
+    // can actually save them even when the source site blocks CORS. Generated
+    // placeholder images (data: URIs) download directly, no backend needed.
+    function downloadProductImage(src, fileName) {
+      if (src.startsWith('data:')) {
+        downloadDataUri(src, fileName);
+        return;
+      }
+      const proxyUrl = `${state.backendUrl}/api/download-image?url=${encodeURIComponent(src)}&filename=${encodeURIComponent(fileName.replace(/\.[a-z0-9]+$/i, ''))}`;
+      const a = document.createElement('a');
+      a.href = proxyUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    async function downloadAllProductImages(prod) {
+      if (!prod?.images?.length) { showToast('Produk ini belum punya gambar.', 'warning'); return; }
+      const isPlaceholder = prod.imagesSource === 'placeholder';
+      if (!isPlaceholder) {
+        const online = await checkBackendHealth();
+        if (!online) {
+          showToast('Backend lokal offline — jalankan "npm start" di productflow-backend untuk mengunduh foto asli.', 'error');
+          return;
+        }
+      }
+      const base = slugify(prod.title);
+      prod.images.forEach((src, i) => {
+        setTimeout(() => downloadProductImage(src, `${base}-${i + 1}.jpg`), i * 250);
+      });
+      showToast(`Mengunduh ${prod.images.length} foto produk...`, 'info');
+    }
+
+    // Builds one plain-text "production package" for a campaign: everything
+    // needed to edit the final video/images in an external tool (CapCut,
+    // Premiere, Canva, Photoshop, etc.) — script, captions, full shot list,
+    // and the affiliate link to drop in the post caption.
+    function buildProductionPackageText(prod, scr, cmp) {
+      const totalDur = state.storyboard.reduce((s, x) => s + (Number(x.duration) || 0), 0);
+      const link = state.affiliateLinks.find(l => l.campaignId === cmp?.id);
+      const lines = [];
+      lines.push(`PAKET PRODUKSI — ${cmp?.name || prod?.title || ''}`);
+      lines.push(`Dibuat: ${new Date().toLocaleString('id-ID')}`);
+      lines.push('='.repeat(60));
+      lines.push('');
+      lines.push('PRODUK');
+      lines.push(`Nama: ${prod?.title || ''}`);
+      lines.push(`Brand: ${prod?.brand || ''}`);
+      lines.push(`Harga: ${prod?.discountPrice || prod?.price || ''}`);
+      lines.push(`Sumber: ${prod?.url || ''}`);
+      lines.push('');
+      lines.push('SKRIP');
+      lines.push(`Hook: ${scr?.hook || ''}`);
+      lines.push(`Isi: ${scr?.body || ''}`);
+      lines.push(`CTA: ${scr?.cta || ''}`);
+      lines.push('');
+      lines.push(`SHOT LIST / STORYBOARD (total ${totalDur}s, aspect ratio ${cmp?.aspectRatio || '9:16'})`);
+      lines.push('-'.repeat(60));
+      state.storyboard.forEach((sc, i) => {
+        lines.push(`Scene ${i + 1} — ${Number(sc.duration)}s`);
+        lines.push(`  Visual   : ${sc.visual || ''}`);
+        lines.push(`  Narasi   : ${sc.narration || ''}`);
+        lines.push(`  Teks Layar: ${sc.onScreenText || ''}`);
+        lines.push('');
+      });
+      lines.push('CAPTION PER PLATFORM');
+      lines.push('-'.repeat(60));
+      Object.entries(scr?.captions || {}).forEach(([platform, text]) => {
+        lines.push(`[${platform.toUpperCase()}]`);
+        lines.push(text);
+        lines.push('');
+      });
+      if (link) {
+        lines.push('LINK AFILIASI');
+        lines.push(`${state.backendUrl}/r/${link.code} → ${link.destinationUrl}`);
+        lines.push('');
+      }
+      lines.push('Foto produk diunduh terpisah (lihat tombol "Unduh Semua Foto").');
+      return lines.join('\n');
+    }
+
+    function exportProductionPackage() {
+      const prod = state.products.find(x => x.id === state.selectedProductId) || state.products[0];
+      const scr = state.scripts.find(x => x.id === state.activeScriptId) || state.scripts[0];
+      const cmp = state.campaigns.find(x => x.id === state.activeCampaignId) || state.campaigns[0];
+      if (!prod) { showToast('Belum ada produk untuk diekspor.', 'warning'); return; }
+
+      const text = buildProductionPackageText(prod, scr, cmp);
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `paket-produksi-${slugify(prod.title)}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      downloadAllProductImages(prod);
+      showToast('Paket produksi (teks) diunduh. Foto produk menyusul...', 'success');
+    }
+
+    function renderCurrentView() {
+      const main = document.getElementById('main-view');
+      const p = state.activePage;
+      const prod = state.products.find(x => x.id === state.selectedProductId) || state.products[0];
+      const scr = state.scripts.find(x => x.id === state.activeScriptId) || state.scripts[0];
+      const cmp = state.campaigns.find(x => x.id === state.activeCampaignId) || state.campaigns[0];
+
+      if (p === 'overview') {
+        const totalClicks = state.affiliateLinks.reduce((s, l) => s + (Number(l.clicks) || 0), 0);
+        const totalConv = state.affiliateLinks.reduce((s, l) => s + (Number(l.conversions) || 0), 0);
+        main.innerHTML = `
+          <div class="space-y-6">
+            <div class="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-6">
+              <h1 class="text-2xl font-extrabold">ProductFlow AI — Personal Studio</h1>
+              <p class="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Satu produk → foto asli, hook, skrip, caption, storyboard, dan tracking link afiliasi. Export paket produksi (teks + foto) untuk diedit final di CapCut/Premiere/Canva/dll — fitur render MP4 & carousel PNG di sini sifatnya opsional, hanya untuk preview cepat.</p>
+              <div class="mt-4 flex flex-col sm:flex-row gap-2.5">
+                <input id="home-url" type="url" placeholder="Tempel URL produk (contoh: https://toko.com/produk)..." class="flex-1 rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-4 py-2.5 text-xs outline-none focus:border-[#4F7CFF]"/>
+                <button onclick="createProductFromUrl(document.getElementById('home-url').value)" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#4F7CFF] text-white">Ekstrak & Buat</button>
+                <button onclick="openManualModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-700">Input Manual</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4"><div class="text-xs text-slate-400">Produk</div><div class="text-2xl font-extrabold mt-1">${state.products.length}</div></div>
+              <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4"><div class="text-xs text-slate-400">Kampanye</div><div class="text-2xl font-extrabold mt-1">${state.campaigns.length}</div></div>
+              <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4"><div class="text-xs text-slate-400">Klik Link Afiliasi</div><div class="text-2xl font-extrabold mt-1">${totalClicks}</div></div>
+              <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-4"><div class="text-xs text-slate-400">Konversi Tercatat</div><div class="text-2xl font-extrabold mt-1">${totalConv}</div></div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (p === 'create') {
+        main.innerHTML = `
+          <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
+            <h1 class="text-xl font-extrabold">Ekstrak URL Produk / Input Manual</h1>
+            <div class="flex flex-col sm:flex-row gap-2.5">
+              <input id="create-url" type="url" placeholder="https://..." class="flex-1 rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-4 py-2.5 text-xs"/>
+              <button onclick="createProductFromUrl(document.getElementById('create-url').value)" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#4F7CFF] text-white">Proses URL</button>
+              <button onclick="openManualModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-700">Input Manual</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (p === 'intelligence') {
+        const intel = state.intelligence[prod?.id] || { usp: '', targetAudience: '', painPoints: [], angles: [] };
+        main.innerHTML = `
+          <div class="space-y-4 text-xs">
+            <div class="flex items-center justify-between">
+              <h1 class="text-xl font-extrabold">Intelijen Produk: ${escapeHtml(prod?.title || '')}</h1>
+              <select onchange="state.selectedProductId=this.value; saveState(); renderCurrentView()" class="rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2">
+                ${state.products.map(x => `<option value="${escapeAttr(x.id)}" ${x.id === prod?.id ? 'selected' : ''}>${escapeHtml(x.title)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="rounded-2xl border border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-2">
+              <div><strong>Harga:</strong> ${escapeHtml(prod?.discountPrice || prod?.price || '')}</div>
+              <div><strong>USP:</strong> ${escapeHtml(intel.usp)}</div>
+              <div><strong>Target Audiens:</strong> ${escapeHtml(intel.targetAudience)}</div>
+              <div><strong>Pain Points:</strong> ${escapeHtml((intel.painPoints || []).join(', '))}</div>
+              <div><strong>Sudut Pandang Konten:</strong> ${escapeHtml((intel.angles || []).join(' • '))}</div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (p === 'products') {
+        const list = state.products.filter(x => !state.searchQuery || x.title.toLowerCase().includes(state.searchQuery));
+        main.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            ${list.map(x => `
+              <div class="rounded-2xl border border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-3">
+                <img src="${escapeAttr(x.images[0] || '')}" class="w-full h-40 object-cover rounded-xl"/>
+                <div class="font-bold text-sm">${escapeHtml(x.title)}</div>
+                <div class="text-slate-400">${escapeHtml(x.brand)} • ${escapeHtml(x.discountPrice || x.price)}</div>
+                ${x.imagesSource === 'placeholder' ? `<div class="text-amber-400">⚠ Foto placeholder, belum ada foto asli</div>` : `<div class="text-emerald-400">✓ ${x.images.length} foto asli</div>`}
+                <div class="flex gap-2">
+                  <button onclick="state.selectedProductId='${escapeAttr(x.id)}'; navigate('intelligence')" class="flex-1 py-2 rounded-xl bg-[#4F7CFF] text-white font-semibold">Buka Intelijen</button>
+                  <button onclick="downloadAllProductImages(state.products.find(p=>p.id==='${escapeAttr(x.id)}'))" class="px-3 py-2 rounded-xl border border-slate-700 font-semibold" title="Unduh semua foto produk">⬇</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      if (p === 'content-studio') {
+        const hooks = state.hooks[prod?.id] || [];
+        main.innerHTML = `
+          <div class="space-y-4 text-xs">
+            <h1 class="text-xl font-extrabold">Hook, Skrip & Caption</h1>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              ${hooks.map(h => `
+                <div onclick="if(scr){scr.hook=this.dataset.h; saveState(); renderCurrentView()}" data-h="${escapeAttr(h.text)}" class="cursor-pointer p-3 rounded-xl border border-slate-800 bg-white dark:bg-[#111827] hover:border-[#4F7CFF]">
+                  <div class="text-[10px] uppercase font-bold text-[#39C6E6]">${escapeHtml(h.category)}</div>
+                  <div class="mt-1">${escapeHtml(h.text)}</div>
+                </div>
+              `).join('')}
+            </div>
+            <div class="rounded-2xl border border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
+              <div><label class="font-semibold block mb-1">Hook</label><input value="${escapeAttr(scr?.hook || '')}" oninput="if(scr){scr.hook=this.value; saveState()}" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/></div>
+              <div><label class="font-semibold block mb-1">Isi Skrip</label><textarea rows="4" oninput="if(scr){scr.body=this.value; saveState()}" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2">${escapeHtml(scr?.body || '')}</textarea></div>
+              <div><label class="font-semibold block mb-1">CTA</label><input value="${escapeAttr(scr?.cta || '')}" oninput="if(scr){scr.cta=this.value; saveState()}" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/></div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (p === 'storyboard') {
+        main.innerHTML = `
+          <div class="space-y-4 text-xs">
+            <div class="flex items-center justify-between">
+              <h1 class="text-xl font-extrabold">Storyboard (${state.storyboard.reduce((a, b) => a + (Number(b.duration) || 0), 0)}s)</h1>
+              <button onclick="state.storyboard.push({id:'sc-'+Date.now(), duration:5, narration:'Narasi scene baru.', visual:'Visual produk', imageIdx:0, onScreenText:'Highlight'}); saveState(); renderCurrentView()" class="px-4 py-2 rounded-xl bg-[#4F7CFF] text-white font-semibold">+ Tambah Scene</button>
+            </div>
+            ${state.storyboard.map((sc, i) => `
+              <div class="rounded-2xl border border-slate-800 bg-white dark:bg-[#111827] p-4 grid grid-cols-1 md:grid-cols-12 gap-3">
+                <div class="md:col-span-2 font-bold">Scene ${i + 1} (${Number(sc.duration)}s)</div>
+                <div class="md:col-span-6"><input value="${escapeAttr(sc.narration)}" oninput="state.storyboard[${i}].narration=this.value; saveState()" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/></div>
+                <div class="md:col-span-2"><input value="${escapeAttr(sc.onScreenText)}" oninput="state.storyboard[${i}].onScreenText=this.value; saveState()" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/></div>
+                <div class="md:col-span-2"><input type="number" min="1" max="60" value="${Number(sc.duration)}" onchange="state.storyboard[${i}].duration=Number(this.value)||5; saveState(); renderCurrentView()" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/></div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      if (p === 'video-studio') {
+        main.innerHTML = `
+          <div class="space-y-6 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h1 class="text-xl font-extrabold">Video Studio & Render FFmpeg</h1>
+              <button onclick="renderServerMp4WithFfmpeg()" class="px-4 py-2 rounded-xl bg-[#4F7CFF] text-white font-semibold">🎬 Render MP4 + Audio (Backend FFmpeg)</button>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div class="lg:col-span-6 rounded-2xl border border-slate-800 bg-white dark:bg-[#111827] p-4 flex flex-col items-center">
+                <canvas id="vid-canvas" class="rounded-xl border border-slate-800 max-h-[420px] w-auto"></canvas>
+                <input id="vid-scrubber" type="range" min="0" max="100" value="0" oninput="videoManualProg=Number(this.value)/100" onchange="setTimeout(()=>videoManualProg=null,300)" class="w-full mt-3 accent-[#4F7CFF]"/>
+                <div class="w-full flex justify-between mt-2">
+                  <button onclick="videoPaused=!videoPaused; this.textContent=videoPaused?'▶ Play':'⏸ Pause'" class="px-3 py-1.5 rounded-lg bg-slate-800">⏸ Pause</button>
+                  ${state.lastRenderedVideoUrl ? `<a href="${escapeAttr(state.lastRenderedVideoUrl)}" target="_blank" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">⬇ Unduh MP4 Hasil Render</a>` : ''}
+                </div>
+              </div>
+              <div class="lg:col-span-6 rounded-2xl border border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
+                <div><label class="font-semibold block mb-1">Aspect Ratio</label>
+                  <select onchange="if(cmp){cmp.aspectRatio=this.value; saveState(); renderCurrentView()}" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2">
+                    ${['9:16', '16:9', '1:1', '4:5'].map(r => `<option ${cmp?.aspectRatio === r ? 'selected' : ''}>${r}</option>`).join('')}
+                  </select>
+                </div>
+                <div><label class="font-semibold block mb-1">Gerakan Visual</label>
+                  <select onchange="if(cmp){cmp.motionEffect=this.value; saveState()}" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2">
+                    ${['Ken Burns', 'Static'].map(m => `<option ${cmp?.motionEffect === m ? 'selected' : ''}>${m}</option>`).join('')}
+                  </select>
+                </div>
+                <p class="text-slate-400">Tombol <strong>Render MP4 + Audio (Backend FFmpeg)</strong> mengirim skrip & storyboard ke <code>server.js</code> untuk membuat file <code>.mp4</code> lengkap dengan narasi TTS + musik latar tercampur.</p>
+              </div>
+            </div>
+          </div>
+        `;
+        setTimeout(() => startVideoPreview('vid-canvas'), 40);
+        return;
+      }
+
+      if (p === 'carousel-studio') {
+        const sl = state.carousel[state.selectedSlideIdx] || state.carousel[0];
+        main.innerHTML = `
+          <div class="space-y-4 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h1 class="text-xl font-extrabold">Carousel Studio (PNG)</h1>
+              <div class="flex gap-2">
+                <button onclick="exportAllSlidesPng()" class="px-3.5 py-2 rounded-xl border border-slate-700 font-semibold">⬇ Export Semua (${state.carousel.length} PNG)</button>
+                <button onclick="exportSlidePng(state.selectedSlideIdx)" class="px-4 py-2 rounded-xl bg-[#4F7CFF] text-white font-semibold">⬇ Export Slide #${state.selectedSlideIdx + 1}</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div class="lg:col-span-4 space-y-2">
+                ${state.carousel.map((s, i) => `<button onclick="state.selectedSlideIdx=${i}; renderCurrentView()" class="w-full text-left p-3 rounded-xl border ${state.selectedSlideIdx === i ? 'border-[#4F7CFF] bg-[#4F7CFF]/10' : 'border-slate-800 bg-white dark:bg-[#111827]'}">Slide ${i + 1}: ${escapeHtml(s.headline)}</button>`).join('')}
+              </div>
+              <div class="lg:col-span-4 flex justify-center rounded-2xl border border-slate-800 bg-white dark:bg-[#111827] p-4">
+                <canvas id="carousel-canvas" class="rounded-xl border border-slate-800 max-w-full h-auto"></canvas>
+              </div>
+              <div class="lg:col-span-4 rounded-2xl border border-slate-800 bg-white dark:bg-[#111827] p-4 space-y-3">
+                <div><label class="font-semibold block mb-1">Badge</label><input value="${escapeAttr(sl?.badge || '')}" oninput="state.carousel[state.selectedSlideIdx].badge=this.value; saveState(); renderCarouselPreview()" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/></div>
+                <div><label class="font-semibold block mb-1">Headline</label><input value="${escapeAttr(sl?.headline || '')}" oninput="state.carousel[state.selectedSlideIdx].headline=this.value; saveState(); renderCarouselPreview()" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2"/></div>
+                <div><label class="font-semibold block mb-1">Subtext</label><textarea rows="3" oninput="state.carousel[state.selectedSlideIdx].subtext=this.value; saveState(); renderCarouselPreview()" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3 py-2">${escapeHtml(sl?.subtext || '')}</textarea></div>
+              </div>
+            </div>
+          </div>
+        `;
+        setTimeout(() => renderCarouselPreview(), 40);
+        return;
+      }
+
+      if (p === 'review') {
+        main.innerHTML = `
+          <div class="rounded-2xl border border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4 text-xs">
+            <div class="flex items-center justify-between">
+              <h1 class="text-xl font-extrabold">Review & Status Kampanye</h1>
+              <span class="px-3 py-1 rounded-full bg-[#4F7CFF]/15 text-[#39C6E6] font-semibold uppercase">${escapeHtml(cmp?.status || '')}</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Hook:</strong> ${escapeHtml(scr?.hook || '')}</div>
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#182338]"><strong>Skrip:</strong> ${escapeHtml(scr?.body || '')}</div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="if(cmp){cmp.status='approved'; saveState(); renderCurrentView(); showToast('Kampanye ditandai Approved','success')}" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-semibold">✓ Approve</button>
+              <button onclick="copyText((scr?.captions?.instagram||'')+'\\n'+(scr?.captions?.tiktok||''), 'Caption disalin!')" class="px-4 py-2 rounded-xl border border-slate-700 font-semibold">Salin Caption</button>
+            </div>
+            <div class="pt-3 border-t border-slate-800 space-y-2">
+              <div class="font-bold text-sm">📦 Siap Produksi di Luar App</div>
+              <p class="text-slate-400">Unduh shot list, skrip, caption, dan foto produk dalam satu klik — tinggal diimpor ke CapCut, Premiere, Canva, Photoshop, atau tool editing lain.</p>
+              <button onclick="exportProductionPackage()" class="px-4 py-2 rounded-xl bg-[#315ECA] dark:bg-[#4F7CFF] text-white font-semibold">⬇ Export Paket Produksi</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (p === 'calendar') {
+        const days = getDynamicWeekDates();
+        main.innerHTML = `
+          <div class="space-y-4 text-xs">
+            <div class="flex items-center justify-between">
+              <h1 class="text-xl font-extrabold">Kalender Jadwal Pribadi (7 Hari)</h1>
+              <button onclick="state.scheduledPosts.push({id:'sch-'+Date.now(), title:cmp?.name||'Post Baru', platform:'tiktok', date:days[1], time:'15:00'}); saveState(); renderCurrentView()" class="px-4 py-2 rounded-xl bg-[#4F7CFF] text-white font-semibold">+ Jadwalkan</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
+              ${days.map(d => {
+                const items = state.scheduledPosts.filter(x => x.date === d);
+                return `
+                  <div ondragover="event.preventDefault(); this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="this.classList.remove('drag-over'); const p=state.scheduledPosts.find(x=>x.id===window._dragSch); if(p){p.date='${escapeAttr(d)}'; saveState(); renderCurrentView()}" class="min-h-[180px] rounded-2xl border border-slate-800 bg-white dark:bg-[#111827] p-3 space-y-2">
+                    <div class="font-bold border-b border-slate-800 pb-1">${escapeHtml(d.slice(5))}</div>
+                    ${items.map(it => `<div draggable="true" ondragstart="window._dragSch='${escapeAttr(it.id)}'" class="p-2 rounded-xl bg-slate-50 dark:bg-[#182338] cursor-grab"><div class="text-[10px] uppercase text-[#39C6E6] font-bold">${escapeHtml(it.platform)} • ${escapeHtml(it.time)}</div><div class="font-semibold mt-0.5">${escapeHtml(it.title)}</div></div>`).join('')}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (p === 'affiliate') {
+        main.innerHTML = `
+          <div class="space-y-4 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h1 class="text-xl font-extrabold">Tracking Klik & Konversi Afiliasi</h1>
+                <p class="text-slate-400">Gunakan URL <code>${escapeHtml(state.backendUrl)}/r/:code</code> untuk mencatat klik di backend & teruskan ke link tujuan/afiliasi.</p>
+              </div>
+              <button onclick="addAffiliateLink()" class="px-4 py-2 rounded-xl bg-[#4F7CFF] text-white font-semibold">+ Buat Tracking Link</button>
+            </div>
+            <div class="space-y-2.5">
+              ${state.affiliateLinks.map((l, idx) => {
+                const trackUrl = `${state.backendUrl}/r/${encodeURIComponent(l.code)}`;
+                return `
+                  <div class="rounded-2xl border border-slate-800 bg-white dark:bg-[#111827] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div class="space-y-1">
+                      <div class="font-bold text-sm">${escapeHtml(l.label)} <span class="text-xs font-normal text-slate-400">(${escapeHtml(l.platform)})</span></div>
+                      <div class="font-mono text-[11px] text-[#39C6E6]">${escapeHtml(trackUrl)}</div>
+                      <div class="text-slate-400 truncate max-w-xl">Tujuan: ${escapeHtml(l.destinationUrl)}</div>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0">
+                      <div class="text-right">
+                        <div class="font-bold">Klik: ${Number(l.clicks)} • Conv: ${Number(l.conversions)}</div>
+                        <div class="text-emerald-400">Komisi: $${Number(l.commission).toFixed(2)}</div>
+                      </div>
+                      <button onclick="copyText('${escapeAttr(trackUrl)}', 'Tracking URL disalin!')" class="px-3 py-1.5 rounded-lg border border-slate-700">Salin</button>
+                      <button onclick="recordLocalConversion(${idx})" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">+ Catat Conv</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (p === 'campaigns') {
+        const list = state.campaigns.filter(x => !state.searchQuery || x.name.toLowerCase().includes(state.searchQuery));
+        main.innerHTML = `
+          <div class="space-y-3 text-xs">
+            <h1 class="text-xl font-extrabold">Daftar Kampanye</h1>
+            ${list.map(x => `
+              <div class="rounded-2xl border border-slate-800 bg-white dark:bg-[#111827] p-4 flex items-center justify-between">
+                <div><div class="font-bold text-sm">${escapeHtml(x.name)}</div><div class="text-slate-400">${escapeHtml(x.aspectRatio)} • ${escapeHtml(x.mediaMode)} • ${escapeHtml(x.status)}</div></div>
+                <button onclick="state.activeCampaignId='${escapeAttr(x.id)}'; state.selectedProductId='${escapeAttr(x.productId)}'; navigate('review')" class="px-3.5 py-1.5 rounded-lg bg-[#4F7CFF] text-white font-semibold">Buka</button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      if (p === 'settings') {
+        main.innerHTML = `
+          <div class="rounded-2xl border border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4 max-w-2xl text-xs">
+            <h1 class="text-xl font-extrabold">Pengaturan & Backup Lokal</h1>
+            <div>
+              <label class="font-semibold block mb-1">URL Backend Lokal</label>
+              <input value="${escapeAttr(state.backendUrl)}" oninput="state.backendUrl=this.value.trim()||'http://localhost:4000'; saveState(); checkBackendHealth()" class="w-full rounded-xl border border-slate-700 bg-slate-50 dark:bg-[#182338] px-3.5 py-2"/>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="downloadJsonBackup()" class="px-4 py-2 rounded-xl bg-[#4F7CFF] text-white font-semibold">Export JSON</button>
+              <button onclick="if(confirm('Reset semua data lokal?')){localStorage.removeItem(STORAGE_KEY); state=createInitialState(); saveState(); renderCurrentView();}" class="px-4 py-2 rounded-xl border border-rose-500/40 text-rose-400 font-semibold">Reset Data</button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function addAffiliateLink() {
+      const code = 'link-' + Math.random().toString(36).slice(2, 7);
+      const dest = prompt('Masukkan URL tujuan / link afiliasi:', 'https://example.com');
+      if (!dest) return;
+      state.affiliateLinks.unshift({
+        id: 'aff-' + Date.now(),
+        code,
+        label: `Link #${state.affiliateLinks.length + 1}`,
+        campaignId: state.activeCampaignId,
+        platform: 'multi',
+        destinationUrl: dest.trim(),
+        clicks: 0,
+        conversions: 0,
+        commission: 0
+      });
+      saveState();
+      renderCurrentView();
+      showToast('Tracking link dibuat!', 'success');
+    }
+
+    function recordLocalConversion(idx) {
+      const item = state.affiliateLinks[idx];
+      if (!item) return;
+      const amt = Number(prompt('Nominal komisi konversi (USD):', '5.00') || 0);
+      item.conversions = (Number(item.conversions) || 0) + 1;
+      item.commission = +((Number(item.commission) || 0) + (isNaN(amt) ? 0 : amt)).toFixed(2);
+      saveState();
+      renderCurrentView();
+      showToast('Konversi tercatat!', 'success');
+    }
+
+    function downloadJsonBackup() {
+      const a = document.createElement('a');
+      a.download = `productflow-personal-${Date.now()}.json`;
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+      a.click();
+      showToast('Backup JSON diunduh.', 'success');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme();
+      renderNavigation();
+      renderCurrentView();
+      checkBackendHealth();
+    });
   </script>
 </body>
 </html>
